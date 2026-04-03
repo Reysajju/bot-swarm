@@ -1,0 +1,136 @@
+{
+    "name": "08 — Token Refresh (Scheduled — Every 30 Minutes)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": { "interval": [{ "field": "minutes", "minutesInterval": 30 }] }
+            },
+            "name": "Cron Every 30min",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/agencies?token_expires_at=lt.{{ new Date(Date.now() + 2700000).toISOString() }}&is_active=eq.true&gcal_token_encrypted=not.is.null&select=agency_id,gcal_refresh_token_encrypted,token_expires_at,business_name",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" }
+                    ]
+                }
+            },
+            "name": "Fetch Expiring Tokens",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Filter to only agencies with tokens expiring in next 45 minutes\nconst agencies = $input.all().map(i => i.json);\nconst flat = Array.isArray(agencies[0]) ? agencies[0] : agencies;\n\nif (!flat || flat.length === 0) {\n    return [{ json: { skip: true, message: 'No tokens need refreshing' } }];\n}\n\nreturn flat.map(a => ({ json: a }));"
+            },
+            "name": "Filter Agencies",
+            "type": "n8n-nodes-base.code",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "conditions": { "boolean": [{ "value1": "={{ $json.skip }}", "value2": true }] }
+            },
+            "name": "Any to Refresh?",
+            "type": "n8n-nodes-base.if",
+            "position": [900, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Decrypt the refresh token\nconst crypto = require('crypto');\nconst agency = $input.first().json;\nconst encryptionKey = $env.TOKEN_ENCRYPTION_KEY;\n\nconst encrypted = agency.gcal_refresh_token_encrypted;\nconst [ivHex, authTagHex, ciphertext] = encrypted.split(':');\nconst key = Buffer.from(encryptionKey, 'hex');\nconst iv = Buffer.from(ivHex, 'hex');\nconst authTag = Buffer.from(authTagHex, 'hex');\n\nconst decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);\ndecipher.setAuthTag(authTag);\nlet refreshToken = decipher.update(ciphertext, 'hex', 'utf8');\nrefreshToken += decipher.final('utf8');\n\nreturn [{ json: { agency_id: agency.agency_id, business_name: agency.business_name, refresh_token: refreshToken } }];"
+            },
+            "name": "Decrypt Refresh Token",
+            "type": "n8n-nodes-base.code",
+            "position": [1120, 400]
+        },
+        {
+            "parameters": {
+                "url": "https://oauth2.googleapis.com/token",
+                "sendBody": true,
+                "bodyParameters": {
+                    "parameters": [
+                        { "name": "grant_type", "value": "refresh_token" },
+                        { "name": "refresh_token", "value": "={{ $json.refresh_token }}" },
+                        { "name": "client_id", "value": "={{ $env.GOOGLE_CLIENT_ID }}" },
+                        { "name": "client_secret", "value": "={{ $env.GOOGLE_CLIENT_SECRET }}" }
+                    ]
+                },
+                "options": {}
+            },
+            "name": "Google Token Refresh",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1340, 400]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Encrypt new access token and update DB\nconst crypto = require('crypto');\nconst encryptionKey = $env.TOKEN_ENCRYPTION_KEY;\nconst tokenResponse = $input.first().json;\nconst agencyId = $('Decrypt Refresh Token').first().json.agency_id;\n\nif (!tokenResponse.access_token) {\n    throw new Error(`Token refresh failed for ${agencyId}: ${JSON.stringify(tokenResponse)}`);\n}\n\n// Encrypt new access token\nconst key = Buffer.from(encryptionKey, 'hex');\nconst iv = crypto.randomBytes(16);\nconst cipher = crypto.createCipheriv('aes-256-gcm', key, iv);\nlet encrypted = cipher.update(tokenResponse.access_token, 'utf8', 'hex');\nencrypted += cipher.final('hex');\nconst authTag = cipher.getAuthTag().toString('hex');\nconst encryptedToken = `${iv.toString('hex')}:${authTag}:${encrypted}`;\n\n// Calculate expiry\nconst expiresAt = new Date(Date.now() + (tokenResponse.expires_in || 3600) * 1000).toISOString();\n\nreturn [{\n    json: {\n        agency_id: agencyId,\n        gcal_token_encrypted: encryptedToken,\n        token_expires_at: expiresAt\n    }\n}];"
+            },
+            "name": "Encrypt New Token",
+            "type": "n8n-nodes-base.code",
+            "position": [1560, 400]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/agencies?agency_id=eq.{{ $json.agency_id }}",
+                "requestMethod": "PATCH",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"gcal_token_encrypted\": \"{{ $json.gcal_token_encrypted }}\",\n  \"token_expires_at\": \"{{ $json.token_expires_at }}\"\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                }
+            },
+            "name": "Update Agency Token",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1780, 400]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/bookings_log",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"agency_id\": \"{{ $('Decrypt Refresh Token').first().json.agency_id }}\",\n  \"action\": \"token_refresh\",\n  \"status\": \"success\",\n  \"payload\": { \"expires_at\": \"{{ $('Encrypt New Token').first().json.token_expires_at }}\" }\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                }
+            },
+            "name": "Log Refresh Success",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [2000, 400]
+        }
+    ],
+    "connections": {
+        "Cron Every 30min": { "main": [[{ "node": "Fetch Expiring Tokens", "type": "main", "index": 0 }]] },
+        "Fetch Expiring Tokens": { "main": [[{ "node": "Filter Agencies", "type": "main", "index": 0 }]] },
+        "Filter Agencies": { "main": [[{ "node": "Any to Refresh?", "type": "main", "index": 0 }]] },
+        "Any to Refresh?": {
+            "main": [
+                [],
+                [{ "node": "Decrypt Refresh Token", "type": "main", "index": 0 }]
+            ]
+        },
+        "Decrypt Refresh Token": { "main": [[{ "node": "Google Token Refresh", "type": "main", "index": 0 }]] },
+        "Google Token Refresh": { "main": [[{ "node": "Encrypt New Token", "type": "main", "index": 0 }]] },
+        "Encrypt New Token": { "main": [[{ "node": "Update Agency Token", "type": "main", "index": 0 }]] },
+        "Update Agency Token": { "main": [[{ "node": "Log Refresh Success", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "automation" }]
+}

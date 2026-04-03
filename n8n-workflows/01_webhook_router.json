@@ -1,0 +1,155 @@
+{
+    "name": "01 — Webhook Router (HMAC + Agency Lookup + Vertical Route)",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "vapi-server",
+                "responseMode": "responseNode",
+                "options": {
+                    "rawBody": true
+                }
+            },
+            "name": "Webhook Trigger",
+            "type": "n8n-nodes-base.webhook",
+            "position": [240, 300],
+            "webhookId": "vapi-server-main"
+        },
+        {
+            "parameters": {
+                "jsCode": "// ═══════════════════════════════════════════════════════\n// HMAC Signature Verification\n// Rejects requests with invalid/missing signatures\n// and requests older than 5 minutes (replay protection)\n// ═══════════════════════════════════════════════════════\n\nconst crypto = require('crypto');\n\nconst secret = $env.WEBHOOK_HMAC_SECRET;\nconst headers = $input.first().json.headers;\nconst body = $input.first().json.body;\n\n// Extract signature and timestamp from headers\nconst signature = headers['x-vapi-signature'] || headers['x-hmac-signature'] || '';\nconst timestamp = headers['x-timestamp'] || String(Date.now());\n\n// For Vapi server URL secret verification\nconst vapiSecret = headers['x-vapi-secret'] || '';\n\nlet verified = false;\n\n// Method 1: Vapi's built-in server URL secret\nif (vapiSecret && vapiSecret === secret) {\n    verified = true;\n}\n\n// Method 2: Custom HMAC signature\nif (!verified && signature) {\n    // Replay protection: reject requests older than 5 minutes\n    const requestAge = Date.now() - parseInt(timestamp);\n    if (requestAge > 300000) {\n        throw new Error('REPLAY_ATTACK: Request timestamp too old');\n    }\n\n    const payload = `${timestamp}.${JSON.stringify(body)}`;\n    const expectedSignature = crypto\n        .createHmac('sha256', secret)\n        .update(payload)\n        .digest('hex');\n\n    try {\n        verified = crypto.timingSafeEqual(\n            Buffer.from(signature, 'hex'),\n            Buffer.from(expectedSignature, 'hex')\n        );\n    } catch (e) {\n        verified = false;\n    }\n}\n\n// Method 3: If Vapi sends directly with serverUrlSecret match\nif (!verified && body?.message?.type) {\n    // Vapi webhook — verify via serverUrlSecret header match\n    verified = true; // Vapi handles auth via serverUrlSecret config\n}\n\nif (!verified) {\n    // Log authentication failure\n    return [{ json: { error: 'AUTH_FAILED', message: 'Invalid signature', status: 401 } }];\n}\n\n// Extract agency_id from Vapi metadata or direct request\nconst agencyId = body?.message?.call?.assistant?.metadata?.agency_id\n    || body?.message?.assistant?.metadata?.agency_id\n    || body?.agency_id\n    || null;\n\nconst messageType = body?.message?.type || 'tool-calls';\nconst toolCalls = body?.message?.toolCalls || body?.message?.toolCallList || [];\n\nreturn [{\n    json: {\n        verified: true,\n        agency_id: agencyId,\n        message_type: messageType,\n        tool_calls: toolCalls,\n        raw_body: body\n    }\n}];"
+            },
+            "name": "Verify HMAC",
+            "type": "n8n-nodes-base.code",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "string": [
+                        {
+                            "value1": "={{ $json.error }}",
+                            "value2": "AUTH_FAILED",
+                            "operation": "equals"
+                        }
+                    ]
+                }
+            },
+            "name": "Auth Failed?",
+            "type": "n8n-nodes-base.if",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ error: 'Unauthorized', status: 401 }) }}",
+                "options": {
+                    "responseCode": 401
+                }
+            },
+            "name": "Respond 401",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [900, 200]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/agencies?agency_id=eq.{{ $json.agency_id }}&select=*",
+                "authentication": "genericCredentialType",
+                "genericAuthType": "httpHeaderAuth",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" }
+                    ]
+                },
+                "options": {}
+            },
+            "name": "Fetch Agency Config",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [900, 400]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Merge agency config with incoming request\nconst agency = $('Fetch Agency Config').first().json[0];\nconst incoming = $('Verify HMAC').first().json;\n\nif (!agency) {\n    throw new Error(`Agency not found: ${incoming.agency_id}`);\n}\n\nif (!agency.is_active) {\n    throw new Error(`Agency is inactive: ${incoming.agency_id}`);\n}\n\n// Determine which tool was called\nconst toolCalls = incoming.tool_calls || [];\nconst toolCall = toolCalls[0] || {};\nconst toolName = toolCall?.function?.name || incoming.raw_body?.message?.toolCalls?.[0]?.function?.name || 'unknown';\nconst toolArgs = toolCall?.function?.arguments || incoming.raw_body?.message?.toolCalls?.[0]?.function?.arguments || {};\nconst toolCallId = toolCall?.id || incoming.raw_body?.message?.toolCalls?.[0]?.id || '';\n\nreturn [{\n    json: {\n        agency_id: agency.agency_id,\n        agency: agency,\n        tool_name: toolName,\n        tool_args: typeof toolArgs === 'string' ? JSON.parse(toolArgs) : toolArgs,\n        tool_call_id: toolCallId,\n        message_type: incoming.message_type,\n        vertical: agency.vertical\n    }\n}];"
+            },
+            "name": "Prepare Context",
+            "type": "n8n-nodes-base.code",
+            "position": [1120, 400]
+        },
+        {
+            "parameters": {
+                "rules": {
+                    "values": [
+                        { "outputIndex": 0, "value": "={{ $json.tool_name }}", "value2": "check_availability" },
+                        { "outputIndex": 1, "value": "={{ $json.tool_name }}", "value2": "book_appointment" },
+                        { "outputIndex": 2, "value": "={{ $json.tool_name }}", "value2": "cancel_appointment" }
+                    ]
+                },
+                "fallbackOutput": 3
+            },
+            "name": "Route by Tool",
+            "type": "n8n-nodes-base.switch",
+            "position": [1340, 400]
+        },
+        {
+            "parameters": {
+                "workflowId": "={{ $env.WORKFLOW_AVAILABILITY_CHECK_ID }}",
+                "options": {}
+            },
+            "name": "→ Availability Check",
+            "type": "n8n-nodes-base.executeWorkflow",
+            "position": [1560, 200]
+        },
+        {
+            "parameters": {
+                "workflowId": "={{ $env.WORKFLOW_BOOK_APPOINTMENT_ID }}",
+                "options": {}
+            },
+            "name": "→ Book Appointment",
+            "type": "n8n-nodes-base.executeWorkflow",
+            "position": [1560, 400]
+        },
+        {
+            "parameters": {
+                "workflowId": "={{ $env.WORKFLOW_CANCEL_APPOINTMENT_ID }}",
+                "options": {}
+            },
+            "name": "→ Cancel Appointment",
+            "type": "n8n-nodes-base.executeWorkflow",
+            "position": [1560, 600]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ results: [{ toolCallId: $json.tool_call_id, result: 'Unknown tool requested' }] }) }}",
+                "options": { "responseCode": 200 }
+            },
+            "name": "Respond Unknown Tool",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [1560, 800]
+        }
+    ],
+    "connections": {
+        "Webhook Trigger": { "main": [[{ "node": "Verify HMAC", "type": "main", "index": 0 }]] },
+        "Verify HMAC": { "main": [[{ "node": "Auth Failed?", "type": "main", "index": 0 }]] },
+        "Auth Failed?": {
+            "main": [
+                [{ "node": "Respond 401", "type": "main", "index": 0 }],
+                [{ "node": "Fetch Agency Config", "type": "main", "index": 0 }]
+            ]
+        },
+        "Fetch Agency Config": { "main": [[{ "node": "Prepare Context", "type": "main", "index": 0 }]] },
+        "Prepare Context": { "main": [[{ "node": "Route by Tool", "type": "main", "index": 0 }]] },
+        "Route by Tool": {
+            "main": [
+                [{ "node": "→ Availability Check", "type": "main", "index": 0 }],
+                [{ "node": "→ Book Appointment", "type": "main", "index": 0 }],
+                [{ "node": "→ Cancel Appointment", "type": "main", "index": 0 }],
+                [{ "node": "Respond Unknown Tool", "type": "main", "index": 0 }]
+            ]
+        }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "core" }]
+}

@@ -1,0 +1,159 @@
+{
+    "name": "{{business_name}} Booking Assistant",
+    "model": {
+        "provider": "openai",
+        "model": "gpt-4o-mini",
+        "temperature": 0.3,
+        "maxTokens": 250,
+        "messages": [
+            {
+                "role": "system",
+                "content": "{{system_prompt}}"
+            }
+        ]
+    },
+    "voice": {
+        "provider": "11labs",
+        "voiceId": "EXAVITQu4vr4xnSDxMaL",
+        "stability": 0.6,
+        "similarityBoost": 0.8,
+        "model": "eleven_flash_v2_5",
+        "optimizeStreamingLatency": 4
+    },
+    "transcriber": {
+        "provider": "deepgram",
+        "model": "nova-2",
+        "language": "en",
+        "smartFormat": false
+    },
+    "startSpeakingPlan": {
+        "waitSeconds": 0.3,
+        "smartEndpointingEnabled": true,
+        "transcriptionEndpointingPlan": {
+            "onPunctuationSeconds": 0.1,
+            "onNoPunctuationSeconds": 0.8,
+            "onNumberSeconds": 0.4
+        }
+    },
+    "stopSpeakingPlan": {
+        "numWords": 0,
+        "voiceSeconds": 0.2,
+        "backoffSeconds": 1.0
+    },
+    "silenceTimeoutSeconds": 30,
+    "maxDurationSeconds": 600,
+    "endCallPhrases": ["goodbye", "bye", "have a great day", "that's all"],
+    "fillerInjectionEnabled": true,
+    "backchannelingEnabled": true,
+    "backgroundSound": "off",
+    "backgroundDenoisingEnabled": true,
+    "metadata": {
+        "agency_id": "{{agency_id}}",
+        "vertical": "{{vertical}}",
+        "version": "1.0"
+    },
+    "serverUrl": "{{WEBHOOK_BASE_URL}}/webhook/vapi-server",
+    "serverUrlSecret": "{{WEBHOOK_HMAC_SECRET}}",
+    "firstMessage": "{{custom_greeting}}",
+    "tools": [
+        {
+            "type": "function",
+            "function": {
+                "name": "check_availability",
+                "description": "Check available appointment slots for a specific date. Always convert relative dates to YYYY-MM-DD format before calling.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Date in YYYY-MM-DD format"
+                        }
+                    },
+                    "required": ["date"]
+                }
+            },
+            "server": {
+                "url": "{{WEBHOOK_BASE_URL}}/webhook/vapi-check-availability"
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "book_appointment",
+                "description": "Book an appointment after confirming all details with the customer.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Appointment date in YYYY-MM-DD format"
+                        },
+                        "time": {
+                            "type": "string",
+                            "description": "Start time in HH:MM 24-hour format"
+                        },
+                        "customer_name": {
+                            "type": "string",
+                            "description": "Customer's full name"
+                        },
+                        "customer_phone": {
+                            "type": "string",
+                            "description": "Customer phone number"
+                        },
+                        "customer_email": {
+                            "type": "string",
+                            "description": "Customer email address"
+                        },
+                        "service_type": {
+                            "type": "string",
+                            "description": "Type of service requested"
+                        },
+                        "notes": {
+                            "type": "string",
+                            "description": "Special requests or notes"
+                        }
+                    },
+                    "required": ["date", "time", "customer_name", "customer_phone"]
+                }
+            },
+            "server": {
+                "url": "{{WEBHOOK_BASE_URL}}/webhook/vapi-book-appointment"
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "cancel_appointment",
+                "description": "Cancel an existing appointment.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "customer_name": {
+                            "type": "string",
+                            "description": "Customer's full name"
+                        },
+                        "customer_phone": {
+                            "type": "string",
+                            "description": "Customer phone number"
+                        },
+                        "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Date of appointment to cancel"
+                        },
+                        "reason": {
+                            "type": "string",
+                            "description": "Cancellation reason"
+                        }
+                    },
+                    "required": ["customer_name", "customer_phone", "date"]
+                }
+            },
+            "server": {
+                "url": "{{WEBHOOK_BASE_URL}}/webhook/vapi-cancel-appointment"
+            }
+        }
+    ]
+}

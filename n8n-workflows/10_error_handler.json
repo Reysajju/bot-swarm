@@ -1,0 +1,94 @@
+{
+    "name": "10 — Error Handler (Dead Letter Queue + Alerts)",
+    "nodes": [
+        {
+            "parameters": {
+                "events": ["workflow.failed"]
+            },
+            "name": "Error Trigger",
+            "type": "n8n-nodes-base.errorTrigger",
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const error = $input.first().json;\n\nconst workflowName = error.workflow?.name || 'Unknown';\nconst errorMessage = error.execution?.error?.message || 'Unknown error';\nconst executionId = error.execution?.id || '';\nconst timestamp = new Date().toISOString();\n\n// Classify severity\nlet severity = 'warning';\nlet channel = 'log_only';\n\nif (errorMessage.includes('AUTH_FAILED') || errorMessage.includes('REPLAY_ATTACK')) {\n    severity = 'critical';\n    channel = 'slack_and_email';\n} else if (errorMessage.includes('Token refresh failed') || errorMessage.includes('token')) {\n    severity = 'critical';\n    channel = 'slack';\n} else if (errorMessage.includes('slot') || errorMessage.includes('taken')) {\n    severity = 'info';\n    channel = 'log_only';\n} else if (errorMessage.includes('timeout') || errorMessage.includes('ETIMEDOUT')) {\n    severity = 'warning';\n    channel = 'slack';\n}\n\nreturn [{\n    json: {\n        severity,\n        channel,\n        workflow_name: workflowName,\n        error_message: errorMessage,\n        execution_id: executionId,\n        timestamp,\n        full_error: error\n    }\n}];"
+            },
+            "name": "Classify Error",
+            "type": "n8n-nodes-base.code",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/bookings_log",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"agency_id\": \"system\",\n  \"action\": \"{{ $json.workflow_name.includes('book') ? 'book_failed' : 'webhook_auth_failed' }}\",\n  \"status\": \"error\",\n  \"error_message\": \"{{ $json.error_message }}\",\n  \"payload\": {{ JSON.stringify({ severity: $json.severity, execution_id: $json.execution_id, workflow: $json.workflow_name }) }}\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                }
+            },
+            "name": "Log Error to DB",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "rules": {
+                    "values": [
+                        { "outputIndex": 0, "value": "={{ $json.channel }}", "value2": "slack_and_email" },
+                        { "outputIndex": 1, "value": "={{ $json.channel }}", "value2": "slack" },
+                        { "outputIndex": 2, "value": "={{ $json.channel }}", "value2": "log_only" }
+                    ]
+                },
+                "fallbackOutput": 2
+            },
+            "name": "Route Alert",
+            "type": "n8n-nodes-base.switch",
+            "position": [900, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"text\": \"🚨 *Bot Swarm Alert — {{ $('Classify Error').first().json.severity.toUpperCase() }}*\\n\\n*Workflow:* {{ $('Classify Error').first().json.workflow_name }}\\n*Error:* {{ $('Classify Error').first().json.error_message }}\\n*Execution:* {{ $('Classify Error').first().json.execution_id }}\\n*Time:* {{ $('Classify Error').first().json.timestamp }}\"\n}",
+                "options": {}
+            },
+            "name": "Slack Alert (Critical)",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1120, 200]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"text\": \"⚠️ *Bot Swarm Warning*\\n*Workflow:* {{ $('Classify Error').first().json.workflow_name }}\\n*Error:* {{ $('Classify Error').first().json.error_message }}\"\n}",
+                "options": {}
+            },
+            "name": "Slack Alert (Warning)",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1120, 400]
+        }
+    ],
+    "connections": {
+        "Error Trigger": { "main": [[{ "node": "Classify Error", "type": "main", "index": 0 }]] },
+        "Classify Error": { "main": [[{ "node": "Log Error to DB", "type": "main", "index": 0 }]] },
+        "Log Error to DB": { "main": [[{ "node": "Route Alert", "type": "main", "index": 0 }]] },
+        "Route Alert": {
+            "main": [
+                [{ "node": "Slack Alert (Critical)", "type": "main", "index": 0 }],
+                [{ "node": "Slack Alert (Warning)", "type": "main", "index": 0 }],
+                []
+            ]
+        }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "monitoring" }]
+}

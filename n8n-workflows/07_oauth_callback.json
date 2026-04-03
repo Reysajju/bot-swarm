@@ -1,0 +1,95 @@
+{
+    "name": "07 — OAuth Callback (Exchange Code → Encrypt → Store)",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "GET",
+                "path": "oauth/callback",
+                "responseMode": "responseNode",
+                "options": {}
+            },
+            "name": "OAuth Callback",
+            "type": "n8n-nodes-base.webhook",
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const query = $input.first().json.query;\nconst code = query.code;\nconst stateRaw = query.state;\n\nif (!code) throw new Error('No authorization code received');\n\nlet state;\ntry {\n    state = JSON.parse(Buffer.from(stateRaw, 'base64url').toString());\n} catch(e) {\n    throw new Error('Invalid state parameter');\n}\n\n// Validate timestamp (10 min expiry for OAuth state)\nif (Date.now() - state.timestamp > 600000) {\n    throw new Error('OAuth state expired');\n}\n\nreturn [{ json: {\n    code,\n    agency_id: state.agency_id,\n    calendar_id: state.calendar_id\n} }];"
+            },
+            "name": "Parse State",
+            "type": "n8n-nodes-base.code",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "url": "https://oauth2.googleapis.com/token",
+                "sendBody": true,
+                "contentType": "form-urlencoded",
+                "bodyParameters": {
+                    "parameters": [
+                        { "name": "code", "value": "={{ $json.code }}" },
+                        { "name": "client_id", "value": "={{ $env.GOOGLE_CLIENT_ID }}" },
+                        { "name": "client_secret", "value": "={{ $env.GOOGLE_CLIENT_SECRET }}" },
+                        { "name": "redirect_uri", "value": "={{ $env.GOOGLE_REDIRECT_URI }}" },
+                        { "name": "grant_type", "value": "authorization_code" }
+                    ]
+                }
+            },
+            "name": "Exchange Code for Tokens",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const crypto = require('crypto');\nconst tokenResponse = $input.first().json;\nconst context = $('Parse State').first().json;\nconst encryptionKey = $env.TOKEN_ENCRYPTION_KEY;\n\nif (!tokenResponse.access_token) {\n    throw new Error('Token exchange failed: ' + JSON.stringify(tokenResponse));\n}\n\nfunction encrypt(plaintext) {\n    const key = Buffer.from(encryptionKey, 'hex');\n    const iv = crypto.randomBytes(16);\n    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);\n    let encrypted = cipher.update(plaintext, 'utf8', 'hex');\n    encrypted += cipher.final('hex');\n    const authTag = cipher.getAuthTag().toString('hex');\n    return `${iv.toString('hex')}:${authTag}:${encrypted}`;\n}\n\nconst encryptedAccessToken = encrypt(tokenResponse.access_token);\nconst encryptedRefreshToken = tokenResponse.refresh_token ? encrypt(tokenResponse.refresh_token) : null;\nconst expiresAt = new Date(Date.now() + (tokenResponse.expires_in || 3600) * 1000).toISOString();\n\nreturn [{ json: {\n    agency_id: context.agency_id,\n    calendar_id: context.calendar_id,\n    gcal_token_encrypted: encryptedAccessToken,\n    gcal_refresh_token_encrypted: encryptedRefreshToken,\n    token_expires_at: expiresAt\n} }];"
+            },
+            "name": "Encrypt Tokens",
+            "type": "n8n-nodes-base.code",
+            "position": [900, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/agencies?agency_id=eq.{{ $json.agency_id }}",
+                "requestMethod": "PATCH",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"gcal_calendar_id\": \"{{ $json.calendar_id }}\",\n  \"gcal_token_encrypted\": \"{{ $json.gcal_token_encrypted }}\",\n  \"gcal_refresh_token_encrypted\": \"{{ $json.gcal_refresh_token_encrypted }}\",\n  \"token_expires_at\": \"{{ $json.token_expires_at }}\"\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                }
+            },
+            "name": "Store in Supabase",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1120, 300]
+        },
+        {
+            "parameters": {
+                "respondWith": "text",
+                "responseBody": "<html><body style=\"font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#0f0c29;color:#fff;\"><div style=\"text-align:center;\"><h1>✅ Calendar Connected!</h1><p style=\"color:#9ca3af;\">You can close this window and return to Bot Swarm.</p><script>setTimeout(()=>window.close(),3000)</script></div></body></html>",
+                "options": {
+                    "responseHeaders": {
+                        "entries": [{ "name": "Content-Type", "value": "text/html" }]
+                    }
+                }
+            },
+            "name": "Show Success Page",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [1340, 300]
+        }
+    ],
+    "connections": {
+        "OAuth Callback": { "main": [[{ "node": "Parse State", "type": "main", "index": 0 }]] },
+        "Parse State": { "main": [[{ "node": "Exchange Code for Tokens", "type": "main", "index": 0 }]] },
+        "Exchange Code for Tokens": { "main": [[{ "node": "Encrypt Tokens", "type": "main", "index": 0 }]] },
+        "Encrypt Tokens": { "main": [[{ "node": "Store in Supabase", "type": "main", "index": 0 }]] },
+        "Store in Supabase": { "main": [[{ "node": "Show Success Page", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "oauth" }]
+}

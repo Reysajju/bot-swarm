@@ -1,0 +1,66 @@
+{
+    "name": "11 — Daily Reminder Cron (Email Tomorrow's Appointments)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": { "interval": [{ "field": "cronExpression", "expression": "0 18 * * *" }] }
+            },
+            "name": "Daily 6PM",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments?appointment_date=eq.{{ new Date(Date.now() + 86400000).toISOString().split('T')[0] }}&status=eq.confirmed&select=*,agencies!inner(business_name,notification_mode,email_reminder_template,custom_webhook_url,custom_webhook_secret,custom_email_smtp_host,custom_email_from,platform_email_from)",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" }
+                    ]
+                }
+            },
+            "name": "Fetch Tomorrow Appointments",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const appointments = $input.first().json;\nif (!Array.isArray(appointments) || appointments.length === 0) {\n    return [{ json: { skip: true, count: 0 } }];\n}\n\nreturn appointments.map(apt => ({\n    json: {\n        agency: apt.agencies,\n        booking: apt,\n        event_type: 'reminder'\n    }\n}));"
+            },
+            "name": "Map Appointments",
+            "type": "n8n-nodes-base.code",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "conditions": { "boolean": [{ "value1": "={{ $json.skip }}", "value2": true }] }
+            },
+            "name": "Any Reminders?",
+            "type": "n8n-nodes-base.if",
+            "position": [900, 300]
+        },
+        {
+            "parameters": {
+                "workflowId": "={{ $env.WORKFLOW_EMAIL_NOTIFICATIONS_ID }}",
+                "options": {}
+            },
+            "name": "→ Send Reminder",
+            "type": "n8n-nodes-base.executeWorkflow",
+            "position": [1120, 400]
+        }
+    ],
+    "connections": {
+        "Daily 6PM": { "main": [[{ "node": "Fetch Tomorrow Appointments", "type": "main", "index": 0 }]] },
+        "Fetch Tomorrow Appointments": { "main": [[{ "node": "Map Appointments", "type": "main", "index": 0 }]] },
+        "Map Appointments": { "main": [[{ "node": "Any Reminders?", "type": "main", "index": 0 }]] },
+        "Any Reminders?": {
+            "main": [
+                [],
+                [{ "node": "→ Send Reminder", "type": "main", "index": 0 }]
+            ]
+        }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "automation" }]
+}

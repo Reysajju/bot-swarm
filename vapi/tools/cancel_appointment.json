@@ -1,0 +1,33 @@
+{
+    "type": "function",
+    "function": {
+        "name": "cancel_appointment",
+        "description": "Cancel an existing appointment. Ask the customer for their name and the date/time of the appointment they want to cancel. The system will look up and cancel the matching appointment.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "customer_name": {
+                    "type": "string",
+                    "description": "Full name of the customer (used to look up the appointment)"
+                },
+                "customer_phone": {
+                    "type": "string",
+                    "description": "Customer's phone number (used to verify identity)"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Date of the appointment to cancel in YYYY-MM-DD format"
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "Reason for cancellation (optional)"
+                }
+            },
+            "required": ["customer_name", "customer_phone", "date"]
+        }
+    },
+    "server": {
+        "url": "{{WEBHOOK_BASE_URL}}/webhook/vapi-cancel-appointment"
+    }
+}

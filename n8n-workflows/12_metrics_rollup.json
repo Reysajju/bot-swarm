@@ -1,0 +1,88 @@
+{
+    "name": "12 — Metrics Rollup (Weekly Per-Agency Cost Tracking)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": { "interval": [{ "field": "cronExpression", "expression": "0 2 * * 1" }] }
+            },
+            "name": "Weekly Monday 2AM",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/agencies?is_active=eq.true&select=agency_id,business_name",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" }
+                    ]
+                }
+            },
+            "name": "Fetch Active Agencies",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const agencies = $input.first().json;\nif (!Array.isArray(agencies) || agencies.length === 0) {\n    return [{ json: { skip: true } }];\n}\n\n// Calculate period (last 7 days)\nconst periodEnd = new Date();\nperiodEnd.setHours(0,0,0,0);\nconst periodStart = new Date(periodEnd);\nperiodStart.setDate(periodStart.getDate() - 7);\n\nreturn agencies.map(a => ({\n    json: {\n        agency_id: a.agency_id,\n        business_name: a.business_name,\n        period_start: periodStart.toISOString().split('T')[0],\n        period_end: periodEnd.toISOString().split('T')[0]\n    }\n}));"
+            },
+            "name": "Map Agencies",
+            "type": "n8n-nodes-base.code",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/bookings_log?agency_id=eq.{{ $json.agency_id }}&created_at=gte.{{ $json.period_start }}&created_at=lt.{{ $json.period_end }}&select=action,latency_ms",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" }
+                    ]
+                }
+            },
+            "name": "Fetch Agency Logs",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [900, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const context = $('Map Agencies').first().json;\nconst logs = $input.first().json;\nconst logArr = Array.isArray(logs) ? logs : [];\n\nconst bookings = logArr.filter(l => l.action === 'book_success').length;\nconst calls = logArr.filter(l => l.action === 'vapi_call_end').length;\nconst emails = logArr.filter(l => l.action === 'email_sent').length;\n\n// Estimated costs (replace with actual Vapi billing data)\nconst estVapiMinutes = calls * 2.5; // avg 2.5 min per call\nconst estVapiCost = estVapiMinutes * 0.05;\nconst estLlmTokens = calls * 1500; // avg tokens per call\nconst estLlmCost = (estLlmTokens / 1000000) * 0.15;\nconst estTtsChars = calls * 800;\nconst estTtsCost = (estTtsChars / 1000) * 0.30;\nconst estEmailCost = emails * 0.001;\nconst totalCost = estVapiCost + estLlmCost + estTtsCost + estEmailCost;\n\nreturn [{ json: {\n    agency_id: context.agency_id,\n    period_start: context.period_start,\n    period_end: context.period_end,\n    vapi_minutes: estVapiMinutes,\n    vapi_cost: Math.round(estVapiCost * 100) / 100,\n    tts_characters: estTtsChars,\n    tts_cost: Math.round(estTtsCost * 100) / 100,\n    llm_tokens: estLlmTokens,\n    llm_cost: Math.round(estLlmCost * 100) / 100,\n    email_count: emails,\n    email_cost: Math.round(estEmailCost * 100) / 100,\n    total_cost: Math.round(totalCost * 100) / 100,\n    total_bookings: bookings,\n    total_calls: calls\n} }];"
+            },
+            "name": "Calculate Costs",
+            "type": "n8n-nodes-base.code",
+            "position": [1120, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/cost_tracking",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify($json) }}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                }
+            },
+            "name": "Insert Cost Record",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1340, 300]
+        }
+    ],
+    "connections": {
+        "Weekly Monday 2AM": { "main": [[{ "node": "Fetch Active Agencies", "type": "main", "index": 0 }]] },
+        "Fetch Active Agencies": { "main": [[{ "node": "Map Agencies", "type": "main", "index": 0 }]] },
+        "Map Agencies": { "main": [[{ "node": "Fetch Agency Logs", "type": "main", "index": 0 }]] },
+        "Fetch Agency Logs": { "main": [[{ "node": "Calculate Costs", "type": "main", "index": 0 }]] },
+        "Calculate Costs": { "main": [[{ "node": "Insert Cost Record", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "monitoring" }]
+}

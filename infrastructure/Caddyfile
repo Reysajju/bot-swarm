@@ -1,0 +1,35 @@
+# n8n automation server
+{$N8N_HOST} {
+    reverse_proxy n8n:5678
+
+    encode gzip
+
+    # Security headers
+    header {
+        X-Content-Type-Options    nosniff
+        X-Frame-Options           DENY
+        X-XSS-Protection          "1; mode=block"
+        Referrer-Policy            strict-origin-when-cross-origin
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        Content-Security-Policy   "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';"
+        -Server
+    }
+
+    # Rate limit webhook endpoints (100 req/min per IP)
+    @webhooks path /webhook/*
+    rate_limit @webhooks {
+        zone webhooks {
+            key    {remote_host}
+            events 100
+            window 60s
+        }
+    }
+
+    # Logging
+    log {
+        output file /data/access.log {
+            roll_size 50mb
+            roll_keep 5
+        }
+    }
+}

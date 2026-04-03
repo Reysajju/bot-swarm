@@ -1,0 +1,34 @@
+{
+    "_comment": "Dental vertical overrides — merge with base_booking_assistant.json",
+    "name": "{{business_name}} Dental Booking Assistant",
+    "overrides": {
+        "model": {
+            "temperature": 0.2,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "{{dental_system_prompt}}"
+                }
+            ]
+        },
+        "voice": {
+            "voiceId": "EXAVITQu4vr4xnSDxMaL",
+            "stability": 0.7,
+            "similarityBoost": 0.85
+        },
+        "firstMessage": "Hi, thanks for calling {{business_name}}! I can help you schedule your next dental appointment. Are you looking for a specific day?",
+        "metadata": {
+            "vertical": "dental",
+            "hipaa_aware": true
+        }
+    },
+    "default_service_types": ["cleaning", "checkup", "whitening", "emergency", "consultation"],
+    "default_slot_duration_minutes": 30,
+    "default_operating_hours": {
+        "mon": {"start": "08:00", "end": "17:00"},
+        "tue": {"start": "08:00", "end": "17:00"},
+        "wed": {"start": "08:00", "end": "17:00"},
+        "thu": {"start": "08:00", "end": "17:00"},
+        "fri": {"start": "08:00", "end": "14:00"}
+    }
+}

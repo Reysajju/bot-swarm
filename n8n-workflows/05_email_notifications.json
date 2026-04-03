@@ -1,0 +1,126 @@
+{
+    "name": "05 — Email Notifications (Platform / Custom SMTP / Webhook Relay)",
+    "nodes": [
+        {
+            "parameters": {},
+            "name": "Start",
+            "type": "n8n-nodes-base.executeWorkflowTrigger",
+            "position": [240, 400]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Route based on agency notification_mode\nconst input = $input.first().json;\nconst agency = input.agency;\nconst booking = input.booking;\nconst eventType = input.event_type || 'booking_created'; // booking_created, booking_cancelled, reminder\n\n// Build template variables\nconst startDate = new Date(booking.start_time || booking.appointment_time);\nconst templateVars = {\n    customer_name: booking.customer_name,\n    customer_email: booking.customer_email,\n    business_name: agency.business_name,\n    appointment_date: startDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),\n    appointment_time: startDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),\n    service_type: booking.service_type || 'Appointment',\n    datetime: `${startDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} at ${startDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`,\n    appointment_id: booking.appointment_id || input.appointment_id\n};\n\n// Determine subject line\nconst subjects = {\n    booking_created: `Appointment Confirmed — ${agency.business_name}`,\n    booking_cancelled: `Appointment Cancelled — ${agency.business_name}`,\n    reminder: `Reminder: Appointment Tomorrow at ${agency.business_name}`\n};\n\n// Apply template\nlet template;\nif (eventType === 'reminder') {\n    template = agency.email_reminder_template;\n} else {\n    template = agency.email_confirmation_template;\n}\n\n// Simple Mustache-style replacement\nlet emailBody = template || '';\nObject.entries(templateVars).forEach(([key, value]) => {\n    emailBody = emailBody.replace(new RegExp(`{{${key}}}`, 'g'), value || '');\n});\n\nreturn [{\n    json: {\n        notification_mode: agency.notification_mode,\n        to_email: booking.customer_email,\n        from_email: agency.notification_mode === 'custom_email' ? agency.custom_email_from : agency.platform_email_from,\n        subject: subjects[eventType] || subjects.booking_created,\n        body: emailBody,\n        body_html: emailBody.replace(/\\n/g, '<br>'),\n        agency: agency,\n        booking: booking,\n        event_type: eventType,\n        template_vars: templateVars\n    }\n}];"
+            },
+            "name": "Prepare Email",
+            "type": "n8n-nodes-base.code",
+            "position": [460, 400]
+        },
+        {
+            "parameters": {
+                "rules": {
+                    "values": [
+                        { "outputIndex": 0, "value": "={{ $json.notification_mode }}", "value2": "platform_email" },
+                        { "outputIndex": 1, "value": "={{ $json.notification_mode }}", "value2": "custom_email" },
+                        { "outputIndex": 2, "value": "={{ $json.notification_mode }}", "value2": "custom_webhook" }
+                    ]
+                },
+                "fallbackOutput": 0
+            },
+            "name": "Route by Mode",
+            "type": "n8n-nodes-base.switch",
+            "position": [680, 400]
+        },
+        {
+            "parameters": {
+                "url": "https://api.resend.com/emails",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"from\": \"{{ $json.from_email }}\",\n  \"to\": [\"{{ $json.to_email }}\"],\n  \"subject\": \"{{ $json.subject }}\",\n  \"html\": \"<div style='font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;'><div style='background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 24px; border-radius: 12px 12px 0 0; text-align: center;'><h1 style='margin:0; font-size: 20px;'>{{ $json.agency.business_name }}</h1></div><div style='background: #ffffff; padding: 24px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px;'>{{ $json.body_html }}<hr style='border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;'><p style='color: #6b7280; font-size: 12px;'>This email was sent by {{ $json.agency.business_name }} via Liberelo.</p></div></div>\"\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "Authorization", "value": "Bearer {{ $env.RESEND_API_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" }
+                    ]
+                }
+            },
+            "name": "Send via Resend",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [920, 250]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Send via agency's custom SMTP\n// n8n doesn't natively support dynamic SMTP, so we build the request\nconst data = $input.first().json;\nconst agency = data.agency;\n\n// For custom SMTP, we'd use nodemailer in a Code node\n// But in n8n, we output the config for an SMTP node\nreturn [{\n    json: {\n        smtp_host: agency.custom_email_smtp_host,\n        smtp_port: agency.custom_email_smtp_port,\n        smtp_user: agency.custom_email_smtp_user,\n        from: agency.custom_email_from,\n        to: data.to_email,\n        subject: data.subject,\n        body: data.body,\n        body_html: data.body_html\n    }\n}];"
+            },
+            "name": "Custom SMTP Config",
+            "type": "n8n-nodes-base.code",
+            "position": [920, 430]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Relay event to agency's custom webhook\nconst crypto = require('crypto');\nconst data = $input.first().json;\nconst agency = data.agency;\n\nconst webhookPayload = {\n    event: data.event_type,\n    timestamp: new Date().toISOString(),\n    agency_id: agency.agency_id,\n    booking: {\n        customer_name: data.booking.customer_name,\n        customer_phone: data.booking.customer_phone,\n        customer_email: data.booking.customer_email,\n        date: data.template_vars.appointment_date,\n        time: data.template_vars.appointment_time,\n        service_type: data.booking.service_type,\n        appointment_id: data.template_vars.appointment_id\n    }\n};\n\n// Sign the payload with agency's webhook secret\nconst payload = JSON.stringify(webhookPayload);\nconst timestamp = String(Date.now());\nlet signature = '';\n\nif (agency.custom_webhook_secret) {\n    signature = crypto\n        .createHmac('sha256', agency.custom_webhook_secret)\n        .update(`${timestamp}.${payload}`)\n        .digest('hex');\n}\n\nreturn [{\n    json: {\n        url: agency.custom_webhook_url,\n        payload: webhookPayload,\n        headers: {\n            'Content-Type': 'application/json',\n            'X-BotSwarm-Signature': signature,\n            'X-BotSwarm-Timestamp': timestamp,\n            'X-BotSwarm-Event': data.event_type\n        }\n    }\n}];"
+            },
+            "name": "Prepare Webhook Relay",
+            "type": "n8n-nodes-base.code",
+            "position": [920, 610]
+        },
+        {
+            "parameters": {
+                "url": "={{ $json.url }}",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={{ JSON.stringify($json.payload) }}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "X-BotSwarm-Signature", "value": "={{ $json.headers['X-BotSwarm-Signature'] }}" },
+                        { "name": "X-BotSwarm-Timestamp", "value": "={{ $json.headers['X-BotSwarm-Timestamp'] }}" },
+                        { "name": "X-BotSwarm-Event", "value": "={{ $json.headers['X-BotSwarm-Event'] }}" }
+                    ]
+                },
+                "options": { "timeout": 10000 }
+            },
+            "name": "POST to Agency Webhook",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1140, 610]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/bookings_log",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"agency_id\": \"{{ $('Prepare Email').first().json.agency.agency_id }}\",\n  \"action\": \"{{ $('Prepare Email').first().json.notification_mode === 'custom_webhook' ? 'webhook_relayed' : 'email_sent' }}\",\n  \"status\": \"success\",\n  \"payload\": { \"event_type\": \"{{ $('Prepare Email').first().json.event_type }}\", \"to\": \"{{ $('Prepare Email').first().json.to_email }}\" }\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                }
+            },
+            "name": "Log Notification",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1360, 400]
+        }
+    ],
+    "connections": {
+        "Start": { "main": [[{ "node": "Prepare Email", "type": "main", "index": 0 }]] },
+        "Prepare Email": { "main": [[{ "node": "Route by Mode", "type": "main", "index": 0 }]] },
+        "Route by Mode": {
+            "main": [
+                [{ "node": "Send via Resend", "type": "main", "index": 0 }],
+                [{ "node": "Custom SMTP Config", "type": "main", "index": 0 }],
+                [{ "node": "Prepare Webhook Relay", "type": "main", "index": 0 }]
+            ]
+        },
+        "Send via Resend": { "main": [[{ "node": "Log Notification", "type": "main", "index": 0 }]] },
+        "Custom SMTP Config": { "main": [[{ "node": "Log Notification", "type": "main", "index": 0 }]] },
+        "Prepare Webhook Relay": { "main": [[{ "node": "POST to Agency Webhook", "type": "main", "index": 0 }]] },
+        "POST to Agency Webhook": { "main": [[{ "node": "Log Notification", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "notifications" }]
+}

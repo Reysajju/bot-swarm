@@ -1,0 +1,460 @@
+================================================================================
+  MULTI-TENANT AI APPOINTMENT BOOKING SYSTEM — IMPLEMENTATION PLAN (REVISED)
+  "Freelance Bots as a Service" — B2B for Enterprises & Agencies
+================================================================================
+
+OVERVIEW
+--------
+Build a production-grade B2B SaaS platform where enterprises and agencies can
+"hire" AI voice booking bots. Bots are hosted on YOUR infrastructure but
+integrate into the agency's existing workflow via:
+  - Their Google Calendar links
+  - Their custom webhooks (for real-time event notifications)
+  - Their email provider OR your built-in email system
+  - Cloud API endpoints they can call from their tools
+
+Agencies onboard by filling out a structured form with all their details.
+No SMS — email-only for confirmations and reminders.
+
+TARGET: 200+ agency clients at ~$2k/month each.
+
+================================================================================
+PROJECT FILE STRUCTURE
+================================================================================
+
+bot-swarm/
+├── docker-compose.yml                    # n8n + PostgreSQL + Caddy stack
+├── .env.example                          # Template for environment variables
+├── .gitignore
+├── README.md
+│
+├── infrastructure/
+│   ├── Caddyfile                         # Reverse proxy with auto-SSL
+│   └── scripts/
+│       ├── backup.sh                     # Automated DB + volume backup
+│       └── health-check.sh              # System health monitoring
+│
+├── database/
+│   ├── migrations/
+│   │   ├── 001_core_schema.sql           # agencies, appointments, bookings_log
+│   │   ├── 002_rls_policies.sql          # Row Level Security policies
+│   │   ├── 003_indexes.sql               # Performance indexes
+│   │   └── 004_functions.sql             # Helper functions
+│   └── seeds/
+│       └── demo_agency.sql               # Test data for development
+│
+├── n8n-workflows/
+│   ├── 01_webhook_router.json            # Main entry + HMAC verify + routing
+│   ├── 02_availability_check.json        # Google Calendar FreeBusy query
+│   ├── 03_book_appointment.json          # Booking with re-validation
+│   ├── 04_cancel_appointment.json        # Cancellation flow
+│   ├── 05_email_notifications.json       # Email confirmations + reminders
+│   ├── 06_oauth_initiate.json            # Google OAuth URL generation
+│   ├── 07_oauth_callback.json            # Token exchange + encrypted storage
+│   ├── 08_token_refresh.json             # Scheduled token refresh
+│   ├── 09_custom_webhook_relay.json      # Forward events to agency webhooks
+│   ├── 10_error_handler.json             # Dead letter queue + alerting
+│   ├── 11_daily_reminder_cron.json       # 24hr appointment email reminders
+│   └── 12_metrics_rollup.json            # Per-agency cost + usage tracking
+│
+├── webapp/                               # Agency onboarding portal + dashboard
+│   ├── index.html                        # Landing page
+│   ├── onboarding.html                   # Agency onboarding form
+│   ├── dashboard.html                    # Agency dashboard (view bots, stats)
+│   ├── css/
+│   │   └── styles.css                    # Design system
+│   └── js/
+│       └── app.js                        # Frontend logic
+│
+├── vapi/
+│   ├── assistants/
+│   │   ├── base_booking_assistant.json   # Shared assistant config template
+│   │   ├── dental_assistant.json         # Dental vertical overrides
+│   │   ├── plumbing_assistant.json       # Plumbing vertical overrides
+│   │   └── restaurant_assistant.json     # Restaurant vertical overrides
+│   ├── tools/
+│   │   ├── check_availability.json       # Tool definition
+│   │   ├── book_appointment.json         # Tool definition
+│   │   └── cancel_appointment.json       # Tool definition
+│   └── prompts/
+│       ├── system_prompt_base.md         # Core booking logic prompt
+│       ├── system_prompt_dental.md       # Dental-specific prompt
+│       ├── system_prompt_plumbing.md     # Plumbing-specific prompt
+│       └── system_prompt_restaurant.md   # Restaurant-specific prompt
+│
+├── scripts/
+│   ├── encrypt_token.js                  # AES-256-GCM token encryption
+│   ├── decrypt_token.js                  # Token decryption
+│   └── load_test.js                      # Load test script
+│
+└── docs/
+    ├── ARCHITECTURE.md
+    ├── API_DOCS.md                       # Cloud API docs for agencies
+    └── ONBOARDING.md                     # Agency onboarding runbook
+
+================================================================================
+PHASE 1: INFRASTRUCTURE & SECURITY (Week 1-2)
+================================================================================
+
+1.1 Docker Compose Stack
+-------------------------
+- n8n (workflow automation) with PostgreSQL backend
+- Caddy reverse proxy (auto SSL)
+- 4GB RAM minimum, 2 vCPU
+- Network isolation: PostgreSQL on internal network only
+
+1.2 Security Setup
+------------------
+- Generate HMAC secret for webhook signing
+- N8N_ENCRYPTION_KEY for credential storage
+- TOKEN_ENCRYPTION_KEY for Google OAuth tokens (AES-256-GCM)
+- All secrets in .env file (never committed to git)
+
+1.3 Google OAuth App
+--------------------
+- Create OAuth app in Google Cloud Console
+- Request calendar scope
+- Submit for production verification (takes 2-6 weeks)
+
+================================================================================
+PHASE 2: DATABASE SCHEMA (Week 1-2)
+================================================================================
+
+2.1 Core Tables
+---------------
+
+TABLE: agencies (replaces "clients")
+  - agency_id TEXT PRIMARY KEY (e.g., 'agency_acme_001')
+  - business_name TEXT NOT NULL
+  - vertical TEXT NOT NULL ('dental','plumbing','restaurant','medical','salon','other')
+  - contact_name TEXT NOT NULL
+  - contact_email TEXT NOT NULL
+  - timezone TEXT DEFAULT 'America/New_York'
+  - booking_window_days INT DEFAULT 14
+  - slot_duration_minutes INT DEFAULT 60
+  - operating_hours JSONB (per-day start/end times)
+  - gcal_calendar_id TEXT (Google Calendar ID)
+  - gcal_token_encrypted TEXT (AES-256-GCM)
+  - gcal_refresh_token_encrypted TEXT (AES-256-GCM)
+  - gcal_token_iv TEXT
+  - token_expires_at TIMESTAMPTZ
+  - notification_mode TEXT ('platform_email','custom_webhook','custom_email')
+  - custom_webhook_url TEXT (agency's webhook for event notifications)
+  - custom_webhook_secret TEXT (HMAC secret for their webhook)
+  - custom_email_smtp_host TEXT (if they bring their own email)
+  - custom_email_smtp_port INT
+  - custom_email_smtp_user TEXT
+  - custom_email_smtp_pass_encrypted TEXT
+  - custom_email_from TEXT
+  - platform_email_from TEXT DEFAULT 'bookings@yourdomain.com'
+  - email_confirmation_template TEXT (custom or default)
+  - email_reminder_template TEXT (custom or default)
+  - vapi_assistant_id TEXT
+  - vapi_phone_number TEXT
+  - api_key_hash TEXT (for cloud API access)
+  - max_daily_bookings INT DEFAULT 20
+  - is_active BOOLEAN DEFAULT TRUE
+  - onboarding_completed BOOLEAN DEFAULT FALSE
+  - created_at TIMESTAMPTZ DEFAULT NOW()
+  - updated_at TIMESTAMPTZ DEFAULT NOW()
+
+TABLE: appointments
+  - id UUID PRIMARY KEY
+  - agency_id TEXT REFERENCES agencies
+  - customer_name TEXT NOT NULL
+  - customer_phone TEXT NOT NULL
+  - customer_email TEXT
+  - appointment_date DATE NOT NULL
+  - appointment_time TIMESTAMPTZ NOT NULL
+  - appointment_end_time TIMESTAMPTZ NOT NULL
+  - service_type TEXT
+  - status TEXT ('confirmed','cancelled','completed','no_show')
+  - gcal_event_id TEXT
+  - cancellation_reason TEXT
+  - notes TEXT
+  - created_at TIMESTAMPTZ DEFAULT NOW()
+  - updated_at TIMESTAMPTZ DEFAULT NOW()
+  - EXCLUDE constraint to prevent overlapping appointments per agency
+
+TABLE: bookings_log
+  - id UUID PRIMARY KEY
+  - agency_id TEXT NOT NULL
+  - action TEXT (check_availability, book_success, book_failed, etc.)
+  - payload JSONB
+  - status TEXT (info, success, warning, error)
+  - error_message TEXT
+  - latency_ms INT
+  - created_at TIMESTAMPTZ DEFAULT NOW()
+
+TABLE: cost_tracking
+  - id UUID PRIMARY KEY
+  - agency_id TEXT REFERENCES agencies
+  - period_start DATE
+  - period_end DATE
+  - vapi_minutes, vapi_cost, tts_characters, tts_cost
+  - llm_tokens, llm_cost, email_count, email_cost
+  - total_cost, total_bookings
+  - created_at TIMESTAMPTZ DEFAULT NOW()
+
+2.2 Row Level Security
+-----------------------
+- RLS enabled on ALL tables
+- Tenant isolation via agency_id matching JWT claim or session variable
+- Helper function auth.tenant_id() extracts from JWT or session
+- Service role (n8n backend) bypasses RLS for cross-tenant operations
+- Index all columns used in RLS policies for performance
+
+================================================================================
+PHASE 3: WEBHOOK SECURITY & N8N WORKFLOWS (Week 2-3)
+================================================================================
+
+3.1 HMAC Webhook Verification (FIRST WORKFLOW TO BUILD)
+-------------------------------------------------------
+- Verify x-hmac-signature header on every incoming request
+- Validate timestamp (reject if > 5 minutes old — replay protection)
+- Timing-safe comparison to prevent timing attacks
+- Extract and validate agency_id
+- Log all auth failures to bookings_log
+
+3.2 Workflow Architecture (Router Pattern)
+------------------------------------------
+  Main Webhook → HMAC Verify → Agency Lookup → Vertical Router
+                                                  → Dental Workflow
+                                                  → Plumbing Workflow
+                                                  → Restaurant Workflow
+                                                  → Generic Workflow
+
+3.3 Availability Check Workflow
+-------------------------------
+  Request → Decrypt Agency Token → Query GCal FreeBusy API
+  → Filter by Operating Hours → Generate Available Slots → Respond
+
+3.4 Booking Workflow (with Race Condition Fix)
+----------------------------------------------
+  Request → RE-CHECK availability (critical!) → Create GCal Event
+  → Insert Appointment → Send Email Confirmation → Relay to Agency Webhook
+  → Respond to Vapi
+
+3.5 Custom Webhook Relay
+-------------------------
+  After every booking/cancellation event:
+  - Check agency's notification_mode
+  - If 'custom_webhook': POST event to agency's webhook URL with HMAC signature
+  - If 'custom_email': Send via agency's SMTP config
+  - If 'platform_email': Send via platform's built-in email (Resend/Brevo)
+
+3.6 Error Handler
+-----------------
+  Dead letter queue pattern:
+  - Log all failures to bookings_log
+  - Classify severity (critical/warning/info)
+  - Route critical alerts to Slack/Email
+
+================================================================================
+PHASE 4: GOOGLE CALENDAR OAUTH (Week 3-4)
+================================================================================
+
+4.1 Token Encryption
+---------------------
+- AES-256-GCM with random IV per encryption
+- Auth tags for tamper detection
+- Store as: iv:authTag:ciphertext
+- Encryption key in env var, never in DB
+
+4.2 OAuth Workflows
+--------------------
+- oauth_initiate: Generate Google OAuth URL (state=agency_id)
+- oauth_callback: Exchange code → Encrypt tokens → Store in DB
+- token_refresh: Cron every 30 min, refresh expiring tokens
+- token_health_check: Daily check for tokens expiring in < 7 days
+- Advisory locks to prevent concurrent refresh races
+
+================================================================================
+PHASE 5: VAPI VOICE AGENT CONFIGURATION (Week 4-5)
+================================================================================
+
+5.1 Latency Optimizations
+--------------------------
+- Model: gpt-4o-mini (fast, cheap, sufficient for booking)
+- TTS: ElevenLabs Flash v2.5 (lowest latency)
+- STT: Deepgram Nova-2, formatTurns: false
+- Endpointing: 300ms wait
+- Filler injection: enabled ("let me check that for you...")
+- Backchanneling: enabled ("uh-huh", "yeah")
+
+5.2 Tool Definitions
+---------------------
+- check_availability(date) → Returns available slots
+- book_appointment(date, time, name, phone, service_type) → Books slot
+- cancel_appointment(appointment_id) → Cancels booking
+
+5.3 System Prompts
+-------------------
+- Base prompt: Handles date conversion (CRITICAL), conversation flow
+- Per-vertical overrides: terminology, service types, tone
+- Date format instruction: "ALWAYS convert to YYYY-MM-DD before tool calls"
+
+================================================================================
+PHASE 6: EMAIL NOTIFICATIONS (Week 5-6) — NO SMS
+================================================================================
+
+6.1 Email Provider Strategy
+-----------------------------
+  Agency chooses on onboarding form:
+  
+  Option A: "Platform Email" (default)
+    - Emails sent from bookings@yourdomain.com via Resend or Brevo
+    - Default templates with agency branding
+  
+  Option B: "Custom Email" (agency provides SMTP)
+    - Agency provides SMTP host, port, user, password
+    - SMTP password encrypted with AES-256-GCM
+    - Emails sent from agency's own address
+  
+  Option C: "Custom Webhook" (agency handles notifications themselves)
+    - Platform sends structured JSON to agency's webhook
+    - Agency builds their own notification logic
+    - Webhook signed with HMAC for security
+
+6.2 Email Templates
+--------------------
+  Confirmation:
+    Subject: "Appointment Confirmed — {{business_name}}"
+    Body: Name, date, time, service type, cancel/reschedule link
+  
+  Reminder (24hr before):
+    Subject: "Reminder: Appointment Tomorrow at {{business_name}}"
+    Body: Date, time, location/instructions
+  
+  Cancellation:
+    Subject: "Appointment Cancelled — {{business_name}}"
+    Body: Cancellation details + rebooking link
+
+6.3 Daily Reminder Cron
+-------------------------
+  Runs daily at 6 PM:
+  - Query appointments for tomorrow
+  - For each: check agency notification_mode
+  - Send email via appropriate channel
+  - Log result
+
+================================================================================
+PHASE 7: AGENCY ONBOARDING PORTAL (Week 5-6)
+================================================================================
+
+7.1 Onboarding Form (webapp/onboarding.html)
+----------------------------------------------
+  The agency fills out a comprehensive form:
+  
+  Section 1: Business Details
+    - Business name
+    - Contact name + email
+    - Vertical (dropdown: dental, plumbing, restaurant, salon, other)
+    - Timezone
+  
+  Section 2: Scheduling Configuration
+    - Booking window (how far ahead, in days)
+    - Slot duration (minutes)
+    - Operating hours (per day of week, start/end)
+    - Max daily bookings
+  
+  Section 3: Calendar Integration
+    - Google Calendar ID
+    - "Connect Google Calendar" button → OAuth flow
+  
+  Section 4: Notification Preferences
+    - Radio: Platform Email / Custom Email / Custom Webhook
+    - If Custom Email: SMTP details form
+    - If Custom Webhook: URL + optional HMAC secret
+    - Email template customization (optional)
+  
+  Section 5: Bot Configuration
+    - Business-specific instructions (free text)
+    - Service types offered (list)
+    - Custom greeting message
+    - Vapi phone number assignment
+  
+  On submit:
+    → Validate all fields
+    → Create agency record in Supabase
+    → Generate API key for cloud API access
+    → Trigger Google OAuth flow
+    → Create Vapi assistant with config
+    → Show "Bot Deployed" confirmation with API docs link
+
+7.2 Agency Dashboard (webapp/dashboard.html)
+----------------------------------------------
+  - View active bot status
+  - See upcoming appointments
+  - View booking statistics (daily/weekly/monthly)
+  - Download booking data (CSV export)
+  - Update configuration (hours, templates, etc.)
+  - View API key + webhook docs
+  - Monitor bot performance (latency, success rate)
+
+================================================================================
+PHASE 8: OBSERVABILITY, TESTING & GO-LIVE (Week 6-8)
+================================================================================
+
+8.1 Monitoring Queries
+-----------------------
+  - Failed bookings in last hour (ALERT if > 0)
+  - Webhook auth failures (ALERT if > 3 in 10 min)
+  - Stale bookings without gcal_event_id (ALERT if > 1 hour)
+  - Token health (expiring in < 2 hours)
+  - Per-agency daily stats
+
+8.2 Load Testing
+-----------------
+  - 10 concurrent bookings to same slot → test race condition
+  - 50 concurrent calls across agencies → test n8n memory
+  - Token refresh during active booking → test advisory locks
+  - 100 webhook/sec → test HMAC throughput
+
+8.3 Production Checklist
+--------------------------
+  [ ] HMAC verification on all webhooks
+  [ ] RLS enabled + tested on all tables
+  [ ] Tokens encrypted with AES-256-GCM
+  [ ] .env in .gitignore, no secrets in Git
+  [ ] Caddy SSL active, port 5678 not exposed
+  [ ] Token refresh cron working (30-min cycle)
+  [ ] Race condition re-validation in booking flow
+  [ ] DB exclusion constraint prevents double-booking
+  [ ] Error handler catches all failures
+  [ ] Daily backups running
+  [ ] Filler injection enabled in Vapi
+  [ ] Date format instruction in system prompt
+  [ ] Email confirmation flow tested
+  [ ] Custom webhook relay tested
+  [ ] Agency onboarding form validated end-to-end
+  [ ] Load test passed (50 concurrent)
+  [ ] Per-agency cost tracking active
+
+8.4 Cost Model (per agency/month)
+-----------------------------------
+  Vapi voice:     ~$0.05/min        Track per agency
+  ElevenLabs:     ~$0.30/1k chars   Track per agency
+  GPT-4o-mini:    ~$0.15/1M tokens  Track per agency
+  Email (Resend): ~$0.001/email     Track per agency
+  n8n infra:      Fixed ~$60/mo     Allocate by usage %
+  Supabase:       Fixed ~$25+/mo    Allocate by row count
+  
+  Revenue: $2k/agency → Cost: $50-150/agency = 92-97% gross margin
+
+================================================================================
+BUILD ORDER (Priority)
+================================================================================
+
+  1. Security: HMAC verification + .env + secrets
+  2. Database: Schema + RLS + indexes  
+  3. Token Management: OAuth + encryption + refresh
+  4. Core Workflows: Availability + booking + email
+  5. Voice Config: Vapi + prompts + tools
+  6. Agency Portal: Onboarding form + dashboard
+  7. Observability: Monitoring + alerts
+  8. Go-Live: Load test + production checklist
+
+================================================================================
+END OF PLAN
+================================================================================

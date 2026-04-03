@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Liberelo provides elite autonomous AI voice agents for enterprise scheduling, dispatch, and corporate reception. Integrated directly into B2B workflows.">
+    <meta name="keywords" content="AI Receptionist, Enterprise Voice AI, Automated Dispatch, Corporate Scheduling, B2B AI Assistant, Liberelo">
+    <title>Liberelo | Elite AI Voice Agents for the Enterprise</title>
+    
+    <!-- Open Graph for Social/Search SEO -->
+    <meta property="og:title" content="Liberelo | Elite AI Voice Agents">
+    <meta property="og:description" content="Uncompromising AI voice agents pushing the boundary of enterprise operational efficiency and automated scheduling.">
+    <meta property="og:image" content="https://liberelo.com/assets/og-image.jpg">
+    <meta property="og:url" content="https://liberelo.com/">
+    <meta property="og:type" content="website">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Liberelo | Elite AI Voice Agents">
+    <meta name="twitter:description" content="Uncompromising AI voice agents pushing the boundary of enterprise operational efficiency.">
+    <meta name="twitter:image" content="https://liberelo.com/assets/og-image.jpg">
+    
+    <link rel="canonical" href="https://liberelo.com/">
+    <link rel="stylesheet" href="css/styles.css">
+    
+    <!-- JSON-LD Schema.org for Search Engines and AI Crawlers -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Liberelo",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Any",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "description": "Liberelo provides autonomous AI voice agents specifically designed for enterprise front-desk reception, scheduling, and intelligent call dispatching.",
+      "publisher": {
+        "@type": "Organization",
+        "name": "Liberelo Technologies",
+        "url": "https://liberelo.com",
+        "logo": "https://liberelo.com/assets/logo.png"
+      }
+    }
+    </script>
+    <style>
+        .how-it-works { counter-reset: step; }
+        .how-step { counter-increment: step; position: relative; padding-left: 80px; }
+        .how-step::before {
+            content: counter(step);
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 56px;
+            height: 56px;
+            border: 1px solid var(--accent-gold);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-display);
+            font-size: var(--font-size-xl);
+            color: var(--accent-gold);
+        }
+        
+        .hero-bg {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(11,18,16,0) 0%, #0B1210 100%),
+                        url('data:image/svg+xml;utf8,<svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h40v40H0V0zm20 20h20v20H20V20zM0 20h20v20H0V20z" fill="rgba(212,175,55,0.02)" fill-rule="evenodd"/></svg>');
+            z-index: 0;
+            opacity: 0.5;
+            transition: transform 0.5s ease-out; /* Parallax smooth */
+        }
+    </style>
+</head>
+<body>
+    <!-- Live Demo Modal (ElevenLabs) -->
+    <div id="demo-overlay" class="live-demo-modal">
+        <h2 id="demo-status" class="status-text" style="font-family:'Inter', sans-serif;font-size:14px;letter-spacing:0.2em;text-transform:uppercase;color:var(--text-muted);margin-bottom:var(--space-2xl);">Initializing Connection...</h2>
+        <div id="voice-orb" class="liberelo-orb"></div>
+        <button id="end-demo-btn" class="btn btn-ghost end-call-btn" style="display:none;">End Demonstration</button>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-content">
+            <a href="index.html" class="nav-logo" style="text-transform: none;">
+                <span style="font-family: 'Playfair Display', serif; font-weight:700;">Liberelo.</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html#features">Capabilities</a></li>
+                <li><a href="index.html#demo">Live Demo</a></li>
+                <li><a href="about.html">About The Firm</a></li>
+                <li><a href="dashboard.html" class="btn btn-secondary btn-sm" style="border-radius:0;">Client Portal</a></li>
+                <li><a href="onboarding.html" class="btn btn-primary btn-sm" style="border-radius:0;">Acquire Agent</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero" id="hero">
+        <div class="hero-bg" id="hero-bg"></div>
+        <div class="container" style="position:relative;z-index:1;">
+            <div class="hero-content scroll-reveal">
+                <div style="font-size:var(--font-size-xs); color:var(--accent-gold); text-transform:uppercase; letter-spacing:0.2em; margin-bottom:var(--space-lg);">
+                    The Standard in Autonomous Voice
+                </div>
+                <h1>Uncompromising AI Reception.</h1>
+                <p>Deploy autonomous voice agents that command respect, negotiate scheduling, and secure bookings effortlessly. Pure B2B elegance.</p>
+                
+                <div style="margin-top:var(--space-3xl);" id="demo">
+                    <button id="start-demo-btn" class="btn btn-primary btn-massive" style="border-radius:0;">Initiate Live Demonstration</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Capabilities -->
+    <section class="section" id="features" style="background:var(--bg-surface);">
+        <div class="container">
+            <div class="section-header scroll-reveal">
+                <h2>Exacting Standards</h2>
+                <p>Liberelo agents execute with precision. Fully integrated into your operational infrastructure.</p>
+            </div>
+            <div class="features-grid">
+                <div class="card scroll-reveal delay-100" style="border-radius:0;">
+                    <div class="card-header">
+                        <div class="card-icon">I.</div>
+                        <h4 style="font-family:var(--font-body);font-size:var(--font-size-lg);text-transform:uppercase;letter-spacing:0.1em;font-weight:400;">Conversational Command</h4>
+                    </div>
+                    <p class="text-muted">Latency-optimized LLMs merged with premium ElevenLabs synthesis. The result is fluid, human-grade telephone presence.</p>
+                </div>
+                <div class="card scroll-reveal delay-200" style="border-radius:0;">
+                    <div class="card-header">
+                        <div class="card-icon">II.</div>
+                        <h4 style="font-family:var(--font-body);font-size:var(--font-size-lg);text-transform:uppercase;letter-spacing:0.1em;font-weight:400;">Atomic Scheduling</h4>
+                    </div>
+                    <p class="text-muted">Real-time sync to Google Calendar. PostgreSQL EXCLUDE constraints completely eliminate the possibility of double-booking.</p>
+                </div>
+                <div class="card scroll-reveal delay-300" style="border-radius:0;">
+                    <div class="card-header">
+                        <div class="card-icon">III.</div>
+                        <h4 style="font-family:var(--font-body);font-size:var(--font-size-lg);text-transform:uppercase;letter-spacing:0.1em;font-weight:400;">Executive Reporting</h4>
+                    </div>
+                    <p class="text-muted">A meticulously designed dashboard provides complete transparency into token expenditure, success metrics, and call transcripts.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Trust Banner -->
+    <section class="section" style="padding:var(--space-2xl) 0; border-top:1px solid var(--border-light); border-bottom:1px solid var(--border-light);">
+        <div class="container text-center scroll-reveal">
+            <h4 style="font-family:var(--font-body);font-size:var(--font-size-sm);text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);margin-bottom:var(--space-md);">Secured & Compliant Architecture</h4>
+            <div style="display:flex;justify-content:center;gap:var(--space-3xl);color:var(--accent-gold);font-family:var(--font-display);font-size:var(--font-size-xl);">
+                <span>AES-256-GCM</span>
+                <span>HIPAA Configurable</span>
+                <span>SOC2 Compliant Logic</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section" id="how-it-works">
+        <div class="container">
+            <div class="section-header scroll-reveal">
+                <h2>Acquisition & Deployment</h2>
+                <p>Your dedicated agent, operational within minutes.</p>
+            </div>
+            <div class="container-sm how-it-works" style="display:flex;flex-direction:column;gap:var(--space-3xl);">
+                <div class="how-step scroll-reveal">
+                    <h3 style="font-family:var(--font-body);font-weight:500;font-size:var(--font-size-xl);">Parameters</h3>
+                    <p class="text-muted" style="margin-top:var(--space-sm);">Provide operating parameters via our secure client portal. Define vertical logic, operational hours, and service routing.</p>
+                </div>
+                <div class="how-step scroll-reveal delay-100">
+                    <h3 style="font-family:var(--font-body);font-weight:500;font-size:var(--font-size-xl);">Infrastructure Integration</h3>
+                    <p class="text-muted" style="margin-top:var(--space-sm);">Authorize calendar access and select dispatch methods (Platform Email, Proprietary Webhook, or Custom SMTP).</p>
+                </div>
+                <div class="how-step scroll-reveal delay-200">
+                    <h3 style="font-family:var(--font-body);font-weight:500;font-size:var(--font-size-xl);">Commence Operations</h3>
+                    <p class="text-muted" style="margin-top:var(--space-sm);">Your Liberelo agent goes live on an established DID, autonomously answering inquiries and securing engagements.</p>
+                </div>
+            </div>
+            <div style="text-align:center;margin-top:var(--space-4xl);" class="scroll-reveal delay-300">
+                <a href="onboarding.html" class="btn btn-secondary btn-lg" style="border-radius:0;">Acquire Your Agent →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Detailed Footer -->
+    <footer class="footer">
+        <div class="container" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:var(--space-2xl);text-align:left;padding-bottom:var(--space-3xl);">
+            <div>
+                <p style="margin-bottom:var(--space-md);color:var(--accent-gold);font-family:'Playfair Display';font-size:var(--font-size-2xl);">Liberelo.</p>
+                <p class="text-muted text-sm" style="max-width:300px;text-transform:none;">Automate your reception desk with uncompromising elegance and complete data security. Serving Tier I institutions globally.</p>
+            </div>
+            <div>
+                <h4 style="color:var(--text-main);font-size:var(--font-size-sm);margin-bottom:var(--space-md);">The Firm</h4>
+                <ul class="footer-links">
+                    <li><a href="about.html">Heritage & Mission</a></li>
+                    <li><a href="contact.html">Executive Contact</a></li>
+                    <li><a href="dashboard.html">Client Portal</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 style="color:var(--text-main);font-size:var(--font-size-sm);margin-bottom:var(--space-md);">Resources</h4>
+                <ul class="footer-links">
+                    <li><a href="faq.html">Common Inquiries</a></li>
+                    <li><a href="docs/API_DOCS.md">API Documentation</a></li>
+                    <li><a href="docs/ARCHITECTURE.md">System Architecture</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 style="color:var(--text-main);font-size:var(--font-size-sm);margin-bottom:var(--space-md);">Legal</h4>
+                <ul class="footer-links">
+                    <li><a href="privacy.html">Privacy Matrix</a></li>
+                    <li><a href="terms.html">Terms of Service</a></li>
+                    <li><a href="sitemap.html">Structure (Sitemap)</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="container" style="border-top:1px solid rgba(255,255,255,0.05);padding-top:var(--space-xl);">
+            <p>&copy; 2026 Liberelo Technologies. All rights reserved. <span style="margin:0 var(--space-sm);">|</span> Manhattan, NY</p>
+        </div>
+    </footer>
+
+    <script src="js/app.js"></script>
+    <script type="module">
+        import { Conversation } from 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@latest/dist/index.js';
+
+        // =========================================================
+        // USER CONFIGURATION
+        const AGENT_ID = "YOUR_ELEVENLABS_AGENT_ID"; 
+        // =========================================================
+
+        const startBtn = document.getElementById('start-demo-btn');
+        const endBtn = document.getElementById('end-demo-btn');
+        const overlay = document.getElementById('demo-overlay');
+        const orb = document.getElementById('voice-orb');
+        const statusText = document.getElementById('demo-status');
+
+        let activeConversation = null;
+
+        // Navbar scroll effect + Parallax Hero Background
+        const navbar = document.getElementById('navbar');
+        const heroBg = document.getElementById('hero-bg');
+        
+        window.addEventListener('scroll', () => {
+            const scrollY = window.scrollY;
+            navbar.classList.toggle('scrolled', scrollY > 50);
+            
+            // Simple parallax
+            if(scrollY < window.innerHeight) {
+                heroBg.style.transform = `translateY(${scrollY * 0.3}px)`;
+            }
+        });
+
+        startBtn.addEventListener('click', async () => {
+            if (AGENT_ID === "YOUR_ELEVENLABS_AGENT_ID") {
+                alert("Please configure your AGENT_ID in index.html to run the live demo.");
+                return;
+            }
+
+            overlay.classList.add('active');
+            statusText.textContent = "Connecting to Agent...";
+            orb.className = 'liberelo-orb'; // Reset classes
+            endBtn.style.display = 'none';
+
+            try {
+                await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                activeConversation = await Conversation.startSession({
+                    agentId: AGENT_ID,
+                    onConnect: () => {
+                        statusText.textContent = "Connection Established";
+                        orb.classList.add('waiting');
+                        endBtn.style.display = 'inline-flex';
+                    },
+                    onDisconnect: () => {
+                        closeDemo();
+                    },
+                    onError: (error) => {
+                        console.error('ElevenLabs Error:', error);
+                        statusText.textContent = "Connection Terminated (Error)";
+                        setTimeout(closeDemo, 3000);
+                    },
+                    onModeChange: (mode) => {
+                        if (mode.mode === "speaking") {
+                            orb.classList.remove('waiting');
+                            orb.classList.add('speaking');
+                        } else {
+                            orb.classList.remove('speaking');
+                            orb.classList.add('waiting');
+                        }
+                    }
+                });
+
+            } catch (err) {
+                console.error("Failed to start session:", err);
+                statusText.textContent = "Microphone Access Denied";
+                setTimeout(closeDemo, 3000);
+            }
+        });
+
+        endBtn.addEventListener('click', async () => {
+            if (activeConversation) {
+                await activeConversation.endSession();
+            }
+            closeDemo();
+        });
+
+        function closeDemo() {
+            activeConversation = null;
+            overlay.classList.remove('active');
+            orb.className = 'liberelo-orb';
+        }
+    </script>
+</body>
+</html>

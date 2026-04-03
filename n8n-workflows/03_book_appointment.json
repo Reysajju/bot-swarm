@@ -1,0 +1,156 @@
+{
+    "name": "03 — Book Appointment (Re-validate → GCal → DB → Email → Webhook)",
+    "nodes": [
+        {
+            "parameters": {},
+            "name": "Start",
+            "type": "n8n-nodes-base.executeWorkflowTrigger",
+            "position": [240, 400]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Parse booking request and decrypt token\nconst crypto = require('crypto');\n\nconst agency = $input.first().json.agency;\nconst args = $input.first().json.tool_args;\nconst toolCallId = $input.first().json.tool_call_id;\n\n// Validate required fields\nif (!args.date || !args.time || !args.customer_name || !args.customer_phone) {\n    return [{ json: { error: true, message: 'Missing required fields. Need: date, time, customer_name, customer_phone' } }];\n}\n\n// Build appointment times\nconst startTime = new Date(`${args.date}T${args.time}:00`);\nconst endTime = new Date(startTime.getTime() + agency.slot_duration_minutes * 60000);\n\nif (isNaN(startTime.getTime())) {\n    return [{ json: { error: true, message: 'Invalid date or time format.' } }];\n}\n\n// Decrypt access token\nconst encryptionKey = $env.TOKEN_ENCRYPTION_KEY;\nconst encryptedToken = agency.gcal_token_encrypted;\n\nif (!encryptedToken) {\n    return [{ json: { error: true, message: 'Calendar not connected.' } }];\n}\n\nconst [ivHex, authTagHex, ciphertext] = encryptedToken.split(':');\nconst key = Buffer.from(encryptionKey, 'hex');\nconst iv = Buffer.from(ivHex, 'hex');\nconst authTag = Buffer.from(authTagHex, 'hex');\nconst decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);\ndecipher.setAuthTag(authTag);\nlet accessToken = decipher.update(ciphertext, 'hex', 'utf8');\naccessToken += decipher.final('utf8');\n\nreturn [{\n    json: {\n        error: false,\n        access_token: accessToken,\n        agency_id: agency.agency_id,\n        agency: agency,\n        calendar_id: agency.gcal_calendar_id,\n        tool_call_id: toolCallId,\n        booking: {\n            date: args.date,\n            time: args.time,\n            start_time: startTime.toISOString(),\n            end_time: endTime.toISOString(),\n            customer_name: args.customer_name,\n            customer_phone: args.customer_phone,\n            customer_email: args.customer_email || null,\n            service_type: args.service_type || null,\n            notes: args.notes || null\n        }\n    }\n}];"
+            },
+            "name": "Parse & Decrypt",
+            "type": "n8n-nodes-base.code",
+            "position": [460, 400]
+        },
+        {
+            "parameters": {
+                "conditions": { "boolean": [{ "value1": "={{ $json.error }}", "value2": true }] }
+            },
+            "name": "Parse Error?",
+            "type": "n8n-nodes-base.if",
+            "position": [680, 400]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/check_slot_available",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"p_agency_id\": \"{{ $json.agency_id }}\",\n  \"p_start_time\": \"{{ $json.booking.start_time }}\",\n  \"p_end_time\": \"{{ $json.booking.end_time }}\"\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" }
+                    ]
+                }
+            },
+            "name": "Re-validate Slot (DB)",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [900, 500]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Check if slot is still available\nconst slotAvailable = $input.first().json;\nconst context = $('Parse & Decrypt').first().json;\n\nif (slotAvailable === false || slotAvailable === 'false') {\n    return [{ json: { slot_available: false, context: context } }];\n}\n\nreturn [{ json: { slot_available: true, context: context } }];"
+            },
+            "name": "Check Re-validation",
+            "type": "n8n-nodes-base.code",
+            "position": [1120, 500]
+        },
+        {
+            "parameters": {
+                "conditions": { "boolean": [{ "value1": "={{ $json.slot_available }}", "value2": false }] }
+            },
+            "name": "Slot Taken?",
+            "type": "n8n-nodes-base.if",
+            "position": [1340, 500]
+        },
+        {
+            "parameters": {
+                "url": "https://www.googleapis.com/calendar/v3/calendars/{{ $json.context.calendar_id }}/events",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"summary\": \"{{ $json.context.booking.service_type || 'Appointment' }} — {{ $json.context.booking.customer_name }}\",\n  \"description\": \"Booked via Bot Swarm AI\\nCustomer: {{ $json.context.booking.customer_name }}\\nPhone: {{ $json.context.booking.customer_phone }}\\nEmail: {{ $json.context.booking.customer_email || 'N/A' }}\\nService: {{ $json.context.booking.service_type || 'General' }}\\nNotes: {{ $json.context.booking.notes || 'None' }}\",\n  \"start\": { \"dateTime\": \"{{ $json.context.booking.start_time }}\", \"timeZone\": \"{{ $json.context.agency.timezone }}\" },\n  \"end\": { \"dateTime\": \"{{ $json.context.booking.end_time }}\", \"timeZone\": \"{{ $json.context.agency.timezone }}\" },\n  \"reminders\": { \"useDefault\": true }\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "Authorization", "value": "Bearer {{ $json.context.access_token }}" }
+                    ]
+                }
+            },
+            "name": "Create GCal Event",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1560, 600]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/rpc/book_appointment_atomic",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"p_agency_id\": \"{{ $('Parse & Decrypt').first().json.agency_id }}\",\n  \"p_customer_name\": \"{{ $('Parse & Decrypt').first().json.booking.customer_name }}\",\n  \"p_customer_phone\": \"{{ $('Parse & Decrypt').first().json.booking.customer_phone }}\",\n  \"p_customer_email\": {{ $('Parse & Decrypt').first().json.booking.customer_email ? '\"' + $('Parse & Decrypt').first().json.booking.customer_email + '\"' : 'null' }},\n  \"p_appointment_date\": \"{{ $('Parse & Decrypt').first().json.booking.date }}\",\n  \"p_start_time\": \"{{ $('Parse & Decrypt').first().json.booking.start_time }}\",\n  \"p_end_time\": \"{{ $('Parse & Decrypt').first().json.booking.end_time }}\",\n  \"p_service_type\": {{ $('Parse & Decrypt').first().json.booking.service_type ? '\"' + $('Parse & Decrypt').first().json.booking.service_type + '\"' : 'null' }},\n  \"p_booked_via\": \"voice_ai\",\n  \"p_notes\": {{ $('Parse & Decrypt').first().json.booking.notes ? '\"' + $('Parse & Decrypt').first().json.booking.notes + '\"' : 'null' }}\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" }
+                    ]
+                }
+            },
+            "name": "Insert Appointment (Atomic)",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1780, 600]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Prepare success response for Vapi\nconst context = $('Parse & Decrypt').first().json;\nconst appointmentId = $input.first().json;\nconst gcalEvent = $('Create GCal Event').first().json;\n\nconst booking = context.booking;\n\nconst displayDate = new Date(booking.start_time).toLocaleDateString('en-US', {\n    weekday: 'long', month: 'long', day: 'numeric'\n});\nconst displayTime = new Date(booking.start_time).toLocaleTimeString('en-US', {\n    hour: 'numeric', minute: '2-digit', hour12: true\n});\n\nlet message;\nif (appointmentId) {\n    message = `Your appointment is confirmed for ${displayDate} at ${displayTime}. You'll receive a confirmation email shortly.`;\n} else {\n    message = `I'm sorry, that time slot was just booked by someone else. Would you like me to check for other available times?`;\n}\n\nreturn [{\n    json: {\n        success: !!appointmentId,\n        appointment_id: appointmentId,\n        gcal_event_id: gcalEvent?.id,\n        results: [{\n            toolCallId: context.tool_call_id,\n            result: JSON.stringify({\n                success: !!appointmentId,\n                appointment_id: appointmentId,\n                message: message\n            })\n        }],\n        // Pass along for email/webhook relay\n        _email_context: {\n            agency: context.agency,\n            booking: booking,\n            appointment_id: appointmentId\n        }\n    }\n}];"
+            },
+            "name": "Format Response",
+            "type": "n8n-nodes-base.code",
+            "position": [2000, 600]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ results: $json.results }) }}"
+            },
+            "name": "Respond to Vapi",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [2220, 600]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ results: [{ toolCallId: $json.context.tool_call_id, result: JSON.stringify({ success: false, message: 'That time slot was just booked. Would you like me to check for other available times?' }) }] }) }}"
+            },
+            "name": "Respond Slot Taken",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [1560, 350]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ results: [{ toolCallId: $json.tool_call_id, result: JSON.stringify({ success: false, message: $json.message }) }] }) }}"
+            },
+            "name": "Respond Parse Error",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [900, 300]
+        }
+    ],
+    "connections": {
+        "Start": { "main": [[{ "node": "Parse & Decrypt", "type": "main", "index": 0 }]] },
+        "Parse & Decrypt": { "main": [[{ "node": "Parse Error?", "type": "main", "index": 0 }]] },
+        "Parse Error?": {
+            "main": [
+                [{ "node": "Respond Parse Error", "type": "main", "index": 0 }],
+                [{ "node": "Re-validate Slot (DB)", "type": "main", "index": 0 }]
+            ]
+        },
+        "Re-validate Slot (DB)": { "main": [[{ "node": "Check Re-validation", "type": "main", "index": 0 }]] },
+        "Check Re-validation": { "main": [[{ "node": "Slot Taken?", "type": "main", "index": 0 }]] },
+        "Slot Taken?": {
+            "main": [
+                [{ "node": "Respond Slot Taken", "type": "main", "index": 0 }],
+                [{ "node": "Create GCal Event", "type": "main", "index": 0 }]
+            ]
+        },
+        "Create GCal Event": { "main": [[{ "node": "Insert Appointment (Atomic)", "type": "main", "index": 0 }]] },
+        "Insert Appointment (Atomic)": { "main": [[{ "node": "Format Response", "type": "main", "index": 0 }]] },
+        "Format Response": { "main": [[{ "node": "Respond to Vapi", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "core" }]
+}

@@ -1,0 +1,113 @@
+{
+    "name": "04 — Cancel Appointment",
+    "nodes": [
+        {
+            "parameters": {},
+            "name": "Start",
+            "type": "n8n-nodes-base.executeWorkflowTrigger",
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const agency = $input.first().json.agency;\nconst args = $input.first().json.tool_args;\nconst toolCallId = $input.first().json.tool_call_id;\n\nreturn [{\n    json: {\n        agency_id: agency.agency_id,\n        agency: agency,\n        customer_name: args.customer_name,\n        customer_phone: args.customer_phone,\n        date: args.date,\n        reason: args.reason || 'Customer requested cancellation',\n        tool_call_id: toolCallId\n    }\n}];"
+            },
+            "name": "Parse Request",
+            "type": "n8n-nodes-base.code",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments?agency_id=eq.{{ $json.agency_id }}&customer_phone=eq.{{ encodeURIComponent($json.customer_phone) }}&appointment_date=eq.{{ $json.date }}&status=eq.confirmed&select=id,appointment_time,service_type,gcal_event_id&limit=1",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" }
+                    ]
+                }
+            },
+            "name": "Find Appointment",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "const appointments = $input.first().json;\nconst context = $('Parse Request').first().json;\n\nif (!appointments || (Array.isArray(appointments) && appointments.length === 0)) {\n    return [{ json: {\n        found: false,\n        tool_call_id: context.tool_call_id,\n        message: 'I couldn\\'t find a confirmed appointment matching those details. Could you double-check the date and phone number?'\n    }}];\n}\n\nconst apt = Array.isArray(appointments) ? appointments[0] : appointments;\nreturn [{ json: {\n    found: true,\n    appointment_id: apt.id,\n    gcal_event_id: apt.gcal_event_id,\n    appointment_time: apt.appointment_time,\n    service_type: apt.service_type,\n    tool_call_id: context.tool_call_id,\n    agency_id: context.agency_id,\n    agency: context.agency,\n    reason: context.reason,\n    customer_name: context.customer_name\n}}];"
+            },
+            "name": "Check Found",
+            "type": "n8n-nodes-base.code",
+            "position": [900, 300]
+        },
+        {
+            "parameters": {
+                "conditions": { "boolean": [{ "value1": "={{ $json.found }}", "value2": false }] }
+            },
+            "name": "Found?",
+            "type": "n8n-nodes-base.if",
+            "position": [1120, 300]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/appointments?id=eq.{{ $json.appointment_id }}",
+                "requestMethod": "PATCH",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={ \"status\": \"cancelled\", \"cancellation_reason\": \"{{ $json.reason }}\" }",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                }
+            },
+            "name": "Update Status",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1340, 400]
+        },
+        {
+            "parameters": {
+                "jsCode": "const context = $('Check Found').first().json;\nconst displayTime = new Date(context.appointment_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });\nconst displayDate = new Date(context.appointment_time).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });\n\nreturn [{ json: {\n    results: [{\n        toolCallId: context.tool_call_id,\n        result: JSON.stringify({\n            success: true,\n            message: `Your ${context.service_type || 'appointment'} on ${displayDate} at ${displayTime} has been cancelled. Would you like to reschedule?`\n        })\n    }]\n}}];"
+            },
+            "name": "Format Success",
+            "type": "n8n-nodes-base.code",
+            "position": [1560, 400]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify($json) }}"
+            },
+            "name": "Respond Success",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [1780, 400]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ results: [{ toolCallId: $json.tool_call_id, result: JSON.stringify({ success: false, message: $json.message }) }] }) }}"
+            },
+            "name": "Respond Not Found",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [1340, 200]
+        }
+    ],
+    "connections": {
+        "Start": { "main": [[{ "node": "Parse Request", "type": "main", "index": 0 }]] },
+        "Parse Request": { "main": [[{ "node": "Find Appointment", "type": "main", "index": 0 }]] },
+        "Find Appointment": { "main": [[{ "node": "Check Found", "type": "main", "index": 0 }]] },
+        "Check Found": { "main": [[{ "node": "Found?", "type": "main", "index": 0 }]] },
+        "Found?": {
+            "main": [
+                [{ "node": "Respond Not Found", "type": "main", "index": 0 }],
+                [{ "node": "Update Status", "type": "main", "index": 0 }]
+            ]
+        },
+        "Update Status": { "main": [[{ "node": "Format Success", "type": "main", "index": 0 }]] },
+        "Format Success": { "main": [[{ "node": "Respond Success", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "core" }]
+}

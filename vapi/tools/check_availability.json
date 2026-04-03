@@ -1,0 +1,21 @@
+{
+    "type": "function",
+    "function": {
+        "name": "check_availability",
+        "description": "Check available appointment slots for a specific date. Call this whenever the customer asks about available times, openings, or wants to schedule an appointment. Always convert relative dates like 'tomorrow' or 'next Tuesday' to YYYY-MM-DD format before calling this function.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The date to check for available slots. MUST be in YYYY-MM-DD format (e.g., 2026-04-07). Convert all relative dates before calling."
+                }
+            },
+            "required": ["date"]
+        }
+    },
+    "server": {
+        "url": "{{WEBHOOK_BASE_URL}}/webhook/vapi-check-availability"
+    }
+}

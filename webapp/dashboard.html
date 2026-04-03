@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Liberelo Client Portal — Monitor operations and analytics.">
+    <title>Client Portal | Liberelo</title>
+    <link rel="canonical" href="https://liberelo.com/dashboard.html">
+    <meta property="og:title" content="Client Portal | Liberelo">
+    <meta property="og:description" content="Liberelo Client Portal — Monitor operations and analytics.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://liberelo.com/dashboard.html">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body style="background:var(--bg-body);">
+    <div class="dashboard-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <a href="index.html" class="nav-logo" style="font-size:var(--font-size-lg);text-transform:none;letter-spacing:0.05em;">
+                <span style="font-family:'Playfair Display', serif;">Liberelo.</span>
+            </a>
+
+            <ul class="sidebar-nav">
+                <li>
+                    <a href="#" class="active" id="nav-overview">
+                        <span style="font-family:'Playfair Display';font-size:18px;">&middot;</span> Executive Overview
+                    </a>
+                </li>
+                <li>
+                    <a href="#" id="nav-appointments">
+                        <span style="font-family:'Playfair Display';font-size:18px;">&middot;</span> Engagements
+                    </a>
+                </li>
+                <li>
+                    <a href="#" id="nav-bot-config">
+                        <span style="font-family:'Playfair Display';font-size:18px;">&middot;</span> Agent Protocol
+                    </a>
+                </li>
+                <li>
+                    <a href="#" id="nav-api">
+                        <span style="font-family:'Playfair Display';font-size:18px;">&middot;</span> Infrastructure
+                    </a>
+                </li>
+                <li>
+                    <a href="#" id="nav-logs">
+                        <span style="font-family:'Playfair Display';font-size:18px;">&middot;</span> Audit Logs
+                    </a>
+                </li>
+            </ul>
+
+            <div style="position:absolute;bottom:var(--space-xl);left:var(--space-xl);right:var(--space-xl);">
+                <div style="background:var(--bg-body);border:1px solid var(--border-light);padding:var(--space-md);border-left:2px solid var(--accent-gold);">
+                    <p class="text-sm" style="color:var(--text-main);font-weight:600;font-family:var(--font-display);letter-spacing:0.05em;">Tier I Institutional</p>
+                    <p style="font-size:10px;color:var(--text-muted);margin-top:var(--space-xs);text-transform:uppercase;letter-spacing:0.1em;">Unlimited Operations</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="dashboard-main">
+            <!-- Header -->
+            <div class="dashboard-header">
+                <div>
+                    <h2 style="font-family:var(--font-display);font-weight:400;">Executive Dashboard</h2>
+                    <p style="font-size:var(--font-size-sm);color:var(--text-muted);font-family:monospace;letter-spacing:0.1em;margin-top:var(--space-sm);" id="agency-name">Connecting...</p>
+                </div>
+                <div style="display:flex;gap:var(--space-md);">
+                    <button class="btn btn-secondary btn-sm" style="border-radius:0;" onclick="exportData()">Egress Data</button>
+                    <a href="onboarding.html" class="btn btn-primary btn-sm" style="border-radius:0;">Acquire Agent</a>
+                </div>
+            </div>
+
+            <!-- Metrics Grid -->
+            <div class="metric-grid">
+                <div class="metric-card" style="border-radius:0;">
+                    <div class="metric-label">Secured Engagements</div>
+                    <div class="metric-value" id="metric-bookings">—</div>
+                    <div class="metric-change" style="color:var(--accent-gold);">↑ Operational</div>
+                </div>
+                <div class="metric-card" style="border-radius:0;">
+                    <div class="metric-label">Current Cycle (24H)</div>
+                    <div class="metric-value" id="metric-today">—</div>
+                    <div class="metric-change" style="color:var(--accent-gold);">Active</div>
+                </div>
+                <div class="metric-card" style="border-radius:0;">
+                    <div class="metric-label">Conversion Efficacy</div>
+                    <div class="metric-value" id="metric-success">—</div>
+                    <div class="metric-change" style="color:var(--accent-gold);">↑ Nominal</div>
+                </div>
+                <div class="metric-card" style="border-radius:0;">
+                    <div class="metric-label">Latency Quotient</div>
+                    <div class="metric-value" id="metric-latency">—</div>
+                    <div class="metric-change" style="color:var(--accent-gold);">↓ Optimized</div>
+                </div>
+            </div>
+
+            <!-- Agent Status Area -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xl);margin-bottom:var(--space-3xl);">
+                <div class="card" style="border-radius:0;">
+                    <h4 style="margin-bottom:var(--space-lg);font-family:var(--font-body);font-size:var(--font-size-sm);text-transform:uppercase;letter-spacing:0.1em;color:var(--accent-gold);border-bottom:1px solid var(--border-light);padding-bottom:var(--space-md);">System Integrations</h4>
+                    
+                    <div style="display:flex;align-items:center;gap:var(--space-md);margin-bottom:var(--space-lg);">
+                        <div style="width:8px;height:8px;background:var(--accent-gold);box-shadow:0 0 10px var(--accent-gold);animation:pulse 2s infinite;"></div>
+                        <span style="font-weight:400;color:var(--text-main);font-family:var(--font-display);letter-spacing:0.05em;">Agent Active</span>
+                    </div>
+                    
+                    <div style="display:flex;flex-direction:column;gap:var(--space-md);">
+                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:var(--space-sm);">
+                            <span class="text-sm text-muted">Primary DID</span>
+                            <span class="text-sm" style="color:var(--text-main);font-family:monospace;" id="bot-phone">+1 (555) 000-0000</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:var(--space-sm);">
+                            <span class="text-sm text-muted">Voice Engine</span>
+                            <span class="text-sm text-gold">ElevenLabs / GPT-4o</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.05);padding-bottom:var(--space-sm);">
+                            <span class="text-sm text-muted">Infrastructure</span>
+                            <span class="text-sm text-gold" id="cal-status">Google Workspace (Sync)</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span class="text-sm text-muted">Routing</span>
+                            <span class="text-sm text-gold" id="notif-mode">Liberelo Default</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="border-radius:0;">
+                    <h4 style="margin-bottom:var(--space-lg);font-family:var(--font-body);font-size:var(--font-size-sm);text-transform:uppercase;letter-spacing:0.1em;color:var(--accent-gold);border-bottom:1px solid var(--border-light);padding-bottom:var(--space-md);">Cryptographic Keys</h4>
+                    
+                    <div style="background:var(--bg-body);border:1px solid var(--border-light);padding:var(--space-md);margin-bottom:var(--space-lg);">
+                        <p style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:var(--space-sm);">Authentication Token</p>
+                        <div style="display:flex;align-items:center;gap:var(--space-sm);">
+                            <code style="font-size:var(--font-size-sm);color:var(--text-main);flex:1;" id="api-key-display">libr_••••••••••••••••</code>
+                            <button class="btn btn-ghost btn-sm" style="border-radius:0;" onclick="toggleApiKey()" title="Reveal">Reveal</button>
+                            <button class="btn btn-secondary btn-sm" style="border-radius:0;" onclick="copyApiKey()" title="Copy">Copy</button>
+                        </div>
+                    </div>
+                    <p style="font-size:11px;color:var(--text-muted);margin-bottom:var(--space-lg);line-height:1.5;">This key provides root access to the Liberelo cloud API. Do not expose this value in client-side code repositories.</p>
+                    
+                    <div style="display:flex;gap:var(--space-sm);">
+                        <a href="docs/API_DOCS.md" class="btn btn-secondary btn-sm" style="border-radius:0;">View Documentation</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Appointments Table -->
+            <div class="table-container" style="border-radius:0;">
+                <div class="table-header">
+                    <h4 style="font-family:var(--font-display);font-weight:400;">Upcoming Engagements</h4>
+                    <div style="display:flex;gap:var(--space-sm);">
+                        <select class="form-select" style="width:auto;padding:0.2rem 1rem;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;border-bottom:none;background:var(--bg-body);">
+                            <option>All Dispositions</option>
+                            <option>Confirmed</option>
+                            <option>Cancelled</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="appointments-table">
+                    <!-- Demo data -->
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Client Name</th>
+                                <th>Contact Number</th>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Scope</th>
+                                <th>Disposition</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="font-family:var(--font-display);font-weight:600;font-size:var(--font-size-base);">Arthur Sterling</td>
+                                <td style="font-family:monospace;color:var(--text-muted);">+1 (555) 123-4567</td>
+                                <td>Apr 4</td>
+                                <td>10:00 AM</td>
+                                <td>Audit Review</td>
+                                <td><span style="color:var(--accent-gold);text-transform:uppercase;font-size:10px;letter-spacing:0.1em;font-weight:600;">Confirmed</span></td>
+                            </tr>
+                            <tr>
+                                <td style="font-family:var(--font-display);font-weight:600;font-size:var(--font-size-base);">Eleanor Vance</td>
+                                <td style="font-family:monospace;color:var(--text-muted);">+1 (555) 987-6543</td>
+                                <td>Apr 4</td>
+                                <td>2:00 PM</td>
+                                <td>Consultation</td>
+                                <td><span style="color:var(--accent-gold);text-transform:uppercase;font-size:10px;letter-spacing:0.1em;font-weight:600;">Confirmed</span></td>
+                            </tr>
+                            <tr>
+                                <td style="font-family:var(--font-display);font-weight:600;font-size:var(--font-size-base);">Harrison Croft</td>
+                                <td style="font-family:monospace;color:var(--text-muted);">+1 (555) 111-2222</td>
+                                <td>Apr 5</td>
+                                <td>9:00 AM</td>
+                                <td>Execution Phase</td>
+                                <td><span style="color:var(--text-muted);text-transform:uppercase;font-size:10px;letter-spacing:0.1em;">Pending</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Activity Log -->
+            <div class="table-container" style="border-radius:0;margin-top:var(--space-3xl);">
+                <div class="table-header">
+                    <h4 style="font-family:var(--font-display);font-weight:400;">Audit Logs</h4>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Operation</th>
+                            <th>Description</th>
+                            <th>Result</th>
+                        </tr>
+                    </thead>
+                    <tbody style="font-family:monospace;">
+                        <tr>
+                            <td style="color:var(--text-muted);">2 min ago</td>
+                            <td style="color:var(--text-main);">book_success</td>
+                            <td style="color:var(--text-muted);">Arthur Sterling — Apr 4, 10:00 AM</td>
+                            <td><span style="color:var(--accent-gold);">OK</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">5 min ago</td>
+                            <td style="color:var(--text-main);">check_availability</td>
+                            <td style="color:var(--text-muted);">Checked Apr 4 — 6 slots returned</td>
+                            <td><span style="color:var(--accent-gold);">OK</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">12 min ago</td>
+                            <td style="color:var(--text-main);">delivery_receipt</td>
+                            <td style="color:var(--text-muted);">Transcript dispatched to eleanor@vance.net</td>
+                            <td><span style="color:var(--accent-gold);">OK</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">3 hrs ago</td>
+                            <td style="color:var(--text-main);">session_end</td>
+                            <td style="color:var(--text-muted);">Call duration: 154s</td>
+                            <td><span style="color:var(--text-muted);">INFO</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="js/app.js"></script>
+    <script>
+        function exportData() {
+            showToast('Initiating secure data egress...', 'info');
+        }
+
+        let apiKeyVisible = false;
+        function toggleApiKey() {
+            const el = document.getElementById('api-key-display');
+            if (apiKeyVisible) {
+                el.textContent = 'libr_••••••••••••••••';
+                apiKeyVisible = false;
+            } else {
+                el.textContent = 'libr_a3f8b2c1d4e5f6g7h8i9j0k1l2m3n4';
+                apiKeyVisible = true;
+            }
+        }
+
+        function copyApiKey() {
+            navigator.clipboard.writeText('libr_a3f8b2c1d4e5f6g7h8i9j0k1l2m3n4');
+            showToast('Key copied to clipboard.', 'success');
+        }
+    </script>
+</body>
+</html>

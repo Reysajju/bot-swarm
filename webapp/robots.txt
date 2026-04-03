@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /docs/
+Disallow: /database/
+Disallow: /n8n-workflows/
+Disallow: /*?agency=
+
+Sitemap: https://liberelo.com/sitemap.xml

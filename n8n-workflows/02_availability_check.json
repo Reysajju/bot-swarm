@@ -1,0 +1,112 @@
+{
+    "name": "02 — Availability Check (GCal FreeBusy → Slot Generation)",
+    "nodes": [
+        {
+            "parameters": {},
+            "name": "Start",
+            "type": "n8n-nodes-base.executeWorkflowTrigger",
+            "position": [240, 300]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Decrypt the agency's Google Calendar access token\nconst crypto = require('crypto');\n\nconst agency = $input.first().json.agency;\nconst toolArgs = $input.first().json.tool_args;\nconst requestedDate = toolArgs.date;\n\n// Validate date format\nconst dateRegex = /^\\d{4}-\\d{2}-\\d{2}$/;\nif (!dateRegex.test(requestedDate)) {\n    return [{ json: { error: true, message: `Invalid date format: ${requestedDate}. Please use YYYY-MM-DD.` } }];\n}\n\n// Check date is within booking window\nconst today = new Date();\ntoday.setHours(0,0,0,0);\nconst reqDate = new Date(requestedDate + 'T00:00:00');\nconst maxDate = new Date(today);\nmaxDate.setDate(maxDate.getDate() + agency.booking_window_days);\n\nif (reqDate < today) {\n    return [{ json: { error: true, message: 'That date is in the past. Please choose a future date.' } }];\n}\nif (reqDate > maxDate) {\n    return [{ json: { error: true, message: `We can only book up to ${agency.booking_window_days} days in advance. The latest available date is ${maxDate.toISOString().split('T')[0]}.` } }];\n}\n\n// Decrypt access token\nconst encryptionKey = $env.TOKEN_ENCRYPTION_KEY;\nconst encryptedToken = agency.gcal_token_encrypted;\n\nif (!encryptedToken) {\n    return [{ json: { error: true, message: 'Calendar is not connected for this business. Please contact support.' } }];\n}\n\nconst [ivHex, authTagHex, ciphertext] = encryptedToken.split(':');\nconst key = Buffer.from(encryptionKey, 'hex');\nconst iv = Buffer.from(ivHex, 'hex');\nconst authTag = Buffer.from(authTagHex, 'hex');\n\nconst decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);\ndecipher.setAuthTag(authTag);\nlet accessToken = decipher.update(ciphertext, 'hex', 'utf8');\naccessToken += decipher.final('utf8');\n\n// Determine day of week for operating hours\nconst dayNames = ['sun','mon','tue','wed','thu','fri','sat'];\nconst dayOfWeek = dayNames[reqDate.getDay()];\nconst operatingHours = agency.operating_hours[dayOfWeek];\n\nif (!operatingHours) {\n    return [{ json: { error: true, message: `The business is closed on ${dayOfWeek.charAt(0).toUpperCase() + dayOfWeek.slice(1)}s. Please choose another day.` } }];\n}\n\nreturn [{\n    json: {\n        error: false,\n        access_token: accessToken,\n        calendar_id: agency.gcal_calendar_id,\n        requested_date: requestedDate,\n        day_of_week: dayOfWeek,\n        operating_hours: operatingHours,\n        slot_duration: agency.slot_duration_minutes,\n        timezone: agency.timezone,\n        agency_id: agency.agency_id,\n        tool_call_id: $input.first().json.tool_call_id\n    }\n}];"
+            },
+            "name": "Decrypt Token & Validate",
+            "type": "n8n-nodes-base.code",
+            "position": [460, 300]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "boolean": [{ "value1": "={{ $json.error }}", "value2": true }]
+                }
+            },
+            "name": "Has Error?",
+            "type": "n8n-nodes-base.if",
+            "position": [680, 300]
+        },
+        {
+            "parameters": {
+                "url": "https://www.googleapis.com/calendar/v3/freeBusy",
+                "sendBody": true,
+                "bodyParameters": {
+                    "parameters": []
+                },
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"timeMin\": \"{{ $json.requested_date }}T{{ $json.operating_hours.start }}:00{{ $json.timezone_offset }}\",\n  \"timeMax\": \"{{ $json.requested_date }}T{{ $json.operating_hours.end }}:00{{ $json.timezone_offset }}\",\n  \"timeZone\": \"{{ $json.timezone }}\",\n  \"items\": [{ \"id\": \"{{ $json.calendar_id }}\" }]\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "Authorization", "value": "Bearer {{ $json.access_token }}" }
+                    ]
+                },
+                "options": {}
+            },
+            "name": "GCal FreeBusy Query",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [900, 400]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Generate available time slots from FreeBusy response\nconst context = $('Decrypt Token & Validate').first().json;\nconst freeBusyResponse = $input.first().json;\n\nconst calendarId = context.calendar_id;\nconst busyPeriods = freeBusyResponse.calendars?.[calendarId]?.busy || [];\nconst slotDuration = context.slot_duration;\nconst date = context.requested_date;\nconst hours = context.operating_hours;\n\n// Build time slots\nconst slots = [];\nconst startParts = hours.start.split(':');\nconst endParts = hours.end.split(':');\n\nlet currentTime = new Date(`${date}T${hours.start}:00`);\nconst endTime = new Date(`${date}T${hours.end}:00`);\n\nwhile (currentTime < endTime) {\n    const slotEnd = new Date(currentTime.getTime() + slotDuration * 60000);\n\n    if (slotEnd > endTime) break;\n\n    // Check if slot overlaps with any busy period\n    const isBusy = busyPeriods.some(busy => {\n        const busyStart = new Date(busy.start);\n        const busyEnd = new Date(busy.end);\n        return currentTime < busyEnd && slotEnd > busyStart;\n    });\n\n    if (!isBusy) {\n        const displayTime = currentTime.toLocaleTimeString('en-US', {\n            hour: 'numeric',\n            minute: '2-digit',\n            hour12: true\n        });\n        slots.push({\n            start: currentTime.toISOString(),\n            end: slotEnd.toISOString(),\n            time_24h: `${String(currentTime.getHours()).padStart(2,'0')}:${String(currentTime.getMinutes()).padStart(2,'0')}`,\n            display: displayTime\n        });\n    }\n\n    currentTime = new Date(currentTime.getTime() + slotDuration * 60000);\n}\n\n// Format response for Vapi\nlet message;\nif (slots.length === 0) {\n    message = `Unfortunately, there are no available slots on ${date}. Would you like to try another day?`;\n} else {\n    const topSlots = slots.slice(0, 5);\n    const timeList = topSlots.map(s => s.display).join(', ');\n    message = `I have ${slots.length} opening${slots.length > 1 ? 's' : ''} on ${date}. Available times include: ${timeList}. Which one works for you?`;\n}\n\nreturn [{\n    json: {\n        results: [{\n            toolCallId: context.tool_call_id,\n            result: JSON.stringify({\n                available: slots.length > 0,\n                date: date,\n                slots: slots.slice(0, 5),\n                total_available: slots.length,\n                message: message\n            })\n        }]\n    }\n}];"
+            },
+            "name": "Generate Slots",
+            "type": "n8n-nodes-base.code",
+            "position": [1120, 400]
+        },
+        {
+            "parameters": {
+                "url": "={{ $env.SUPABASE_URL }}/rest/v1/bookings_log",
+                "sendBody": true,
+                "specifyBody": "json",
+                "jsonBody": "={\n  \"agency_id\": \"{{ $('Decrypt Token & Validate').first().json.agency_id }}\",\n  \"action\": \"check_availability\",\n  \"payload\": {{ JSON.stringify({ date: $('Decrypt Token & Validate').first().json.requested_date, slots_found: $json.results[0]?.result ? JSON.parse($json.results[0].result).total_available : 0 }) }},\n  \"status\": \"success\"\n}",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Authorization", "value": "Bearer {{ $env.SUPABASE_SERVICE_KEY }}" },
+                        { "name": "Content-Type", "value": "application/json" },
+                        { "name": "Prefer", "value": "return=minimal" }
+                    ]
+                },
+                "options": {}
+            },
+            "name": "Log to Audit",
+            "type": "n8n-nodes-base.httpRequest",
+            "position": [1340, 400]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify($('Generate Slots').first().json) }}"
+            },
+            "name": "Respond to Vapi",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [1560, 400]
+        },
+        {
+            "parameters": {
+                "respondWith": "json",
+                "responseBody": "={{ JSON.stringify({ results: [{ toolCallId: $json.tool_call_id, result: JSON.stringify({ available: false, message: $json.message }) }] }) }}"
+            },
+            "name": "Respond Error",
+            "type": "n8n-nodes-base.respondToWebhook",
+            "position": [900, 200]
+        }
+    ],
+    "connections": {
+        "Start": { "main": [[{ "node": "Decrypt Token & Validate", "type": "main", "index": 0 }]] },
+        "Decrypt Token & Validate": { "main": [[{ "node": "Has Error?", "type": "main", "index": 0 }]] },
+        "Has Error?": {
+            "main": [
+                [{ "node": "Respond Error", "type": "main", "index": 0 }],
+                [{ "node": "GCal FreeBusy Query", "type": "main", "index": 0 }]
+            ]
+        },
+        "GCal FreeBusy Query": { "main": [[{ "node": "Generate Slots", "type": "main", "index": 0 }]] },
+        "Generate Slots": { "main": [[{ "node": "Log to Audit", "type": "main", "index": 0 }]] },
+        "Log to Audit": { "main": [[{ "node": "Respond to Vapi", "type": "main", "index": 0 }]] }
+    },
+    "settings": { "executionOrder": "v1" },
+    "tags": [{ "name": "bot-swarm" }, { "name": "core" }]
+}

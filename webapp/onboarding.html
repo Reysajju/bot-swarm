@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Deploy your Liberelo autonomous agent. Integration parameters and operational limits.">
+    <title>Acquire Agent | Liberelo</title>
+    <link rel="canonical" href="https://liberelo.com/onboarding.html">
+    <meta property="og:title" content="Acquire Agent | Liberelo">
+    <meta property="og:description" content="Deploy your Liberelo autonomous agent. Integration parameters and operational limits.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://liberelo.com/onboarding.html">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar scrolled">
+        <div class="nav-content">
+            <a href="index.html" class="nav-logo" style="text-transform: none;">
+                <span style="font-family: 'Playfair Display', serif; font-weight:700;">Liberelo.</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html" style="font-size:var(--font-size-xs);">← Return</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div style="padding-top:120px;padding-bottom:var(--space-4xl);">
+        <div class="container">
+            <!-- Header -->
+            <div class="section-header" style="margin-bottom:var(--space-3xl);text-align:left;">
+                <h2 style="font-family:var(--font-display);font-weight:400;">Agent Deployment Parameters</h2>
+                <p style="color:var(--text-muted);font-size:var(--font-size-sm);letter-spacing:0.1em;text-transform:uppercase;">Complete the configuration to initialize your autonomous system.</p>
+            </div>
+
+            <!-- Stepper -->
+            <div class="stepper" id="stepper" style="justify-content:flex-start;max-width:760px;margin:0 auto var(--space-3xl);transform:scale(0.9);transform-origin:left;">
+                <div class="step active" data-step="1">
+                    <div class="step-number" style="transform:none;border-radius:0;">1</div>
+                    <span class="step-label">Entity</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="2">
+                    <div class="step-number" style="transform:none;border-radius:0;">2</div>
+                    <span class="step-label">Operations</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="3">
+                    <div class="step-number" style="transform:none;border-radius:0;">3</div>
+                    <span class="step-label">Calendar</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="4">
+                    <div class="step-number" style="transform:none;border-radius:0;">4</div>
+                    <span class="step-label">Routing</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="5">
+                    <div class="step-number" style="transform:none;border-radius:0;">5</div>
+                    <span class="step-label">Protocol</span>
+                </div>
+            </div>
+
+            <!-- Form -->
+            <form id="onboarding-form" novalidate>
+                <!-- ═══ STEP 1: Business Details ═══ -->
+                <div class="form-panel form-step" id="step-1">
+                    <div class="form-section-title">Corporate Entity</div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="business_name">Operating Name <span class="required">*</span></label>
+                            <input type="text" id="business_name" class="form-input" placeholder="e.g., Summit Holdings" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="vertical">Industry Vertical <span class="required">*</span></label>
+                            <select id="vertical" class="form-select" required>
+                                <option value="">Select industry classification...</option>
+                                <option value="dental">Medical / Dental</option>
+                                <option value="legal">Legal Counsel</option>
+                                <option value="consulting">Executive Consulting</option>
+                                <option value="real_estate">Real Estate / Brokerage</option>
+                                <option value="restaurant">High-End Hospitality</option>
+                                <option value="plumbing">Field Services</option>
+                                <option value="other">Other Commercial</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="contact_name">Director Name <span class="required">*</span></label>
+                            <input type="text" id="contact_name" class="form-input" placeholder="e.g., Arthur Sterling" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="contact_email">Administrative Email <span class="required">*</span></label>
+                            <input type="email" id="contact_email" class="form-input" placeholder="admin@summit.com" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="timezone">Operational Timezone <span class="required">*</span></label>
+                        <select id="timezone" class="form-select" required>
+                            <option value="America/New_York">Eastern Time (ET)</option>
+                            <option value="America/Chicago">Central Time (CT)</option>
+                            <option value="America/Denver">Mountain Time (MT)</option>
+                            <option value="America/Los_Angeles">Pacific Time (PT)</option>
+                            <option value="Europe/London">London Time (GMT/BST)</option>
+                            <option value="Europe/Paris">Central European Time (CET)</option>
+                            <option value="Asia/Dubai">Gulf Standard Time (GST)</option>
+                            <option value="Asia/Singapore">Singapore Standard (SGT)</option>
+                            <option value="Australia/Sydney">Sydney Time (AEST)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-actions">
+                        <div></div>
+                        <button type="button" class="btn btn-primary" style="border-radius:0;" onclick="nextStep(2)">Proceed to Operations</button>
+                    </div>
+                </div>
+
+                <!-- ═══ STEP 2: Scheduling Configuration ═══ -->
+                <div class="form-panel form-step" id="step-2" style="display:none;">
+                    <div class="form-section-title">Operational Logic</div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="slot_duration">Engagement Duration <span class="required">*</span></label>
+                            <select id="slot_duration" class="form-select" required>
+                                <option value="15">15 minutes (Briefing)</option>
+                                <option value="30">30 minutes</option>
+                                <option value="45">45 minutes</option>
+                                <option value="60" selected>60 minutes (Standard)</option>
+                                <option value="90">90 minutes</option>
+                                <option value="120">120 minutes (Deep Dive)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="booking_window">Projection Horizon</label>
+                            <input type="number" id="booking_window" class="form-input" value="14" min="1" max="90">
+                            <p class="form-hint">Days in advance an engagement can be secured.</p>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="max_daily">Daily Capacity Limit</label>
+                        <input type="number" id="max_daily" class="form-input" value="20" min="1" max="100">
+                        <p class="form-hint">Maximum engagements permitted per 24-hour cycle.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Operating Hours <span class="required">*</span></label>
+                        <p class="form-hint" style="margin-bottom:var(--space-md);">Define the standard availability matrix.</p>
+                        <div id="operating-hours" style="display:flex;flex-direction:column;gap:var(--space-sm);">
+                            <!-- Injected by app.js -->
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="service_types">Service Offerings</label>
+                        <input type="text" id="service_types" class="form-input" placeholder="audit, consultation, review (comma separated)">
+                        <p class="form-hint">Available operational modes for the agent to present.</p>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" style="border-radius:0;" onclick="prevStep(1)">Return</button>
+                        <button type="button" class="btn btn-primary" style="border-radius:0;" onclick="nextStep(3)">Proceed to Calendar</button>
+                    </div>
+                </div>
+
+                <!-- ═══ STEP 3: Calendar Integration ═══ -->
+                <div class="form-panel form-step" id="step-3" style="display:none;">
+                    <div class="form-section-title">Infrastructure Integration</div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="gcal_calendar_id">Target Calendar ID <span class="required">*</span></label>
+                        <input type="text" id="gcal_calendar_id" class="form-input" placeholder="primary or your-calendar@workspace.com" required>
+                        <p class="form-hint">The specific Google Workspace calendar identifier.</p>
+                    </div>
+
+                    <div style="background:var(--bg-surface-elevated);border:1px solid var(--border-light);padding:var(--space-xl);margin:var(--space-xl) 0;">
+                        <h4 style="margin-bottom:var(--space-md);font-family:var(--font-body);font-weight:400;text-transform:uppercase;letter-spacing:0.1em;font-size:var(--font-size-sm);">
+                            Secure OAuth Authorization
+                        </h4>
+                        <p class="text-muted text-sm" style="margin-bottom:var(--space-lg);">Authorize Liberelo to interface with your Google infrastructure. Credentials are secured via AES-256-GCM encryption at rest.</p>
+                        <button type="button" id="connect-calendar-btn" class="btn btn-secondary" style="border-radius:0;width:100%;" onclick="connectGoogleCalendar()">
+                            Authenticate via Google Workspace
+                        </button>
+                        <div id="calendar-status" class="conditional-section" style="margin-top:var(--space-md);"></div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" style="border-radius:0;" onclick="prevStep(2)">Return</button>
+                        <button type="button" class="btn btn-primary" style="border-radius:0;" onclick="nextStep(4)">Proceed to Routing</button>
+                    </div>
+                </div>
+
+                <!-- ═══ STEP 4: Notification Preferences ═══ -->
+                <div class="form-panel form-step" id="step-4" style="display:none;">
+                    <div class="form-section-title">Communication Routing</div>
+                    <p class="text-muted text-sm" style="margin-bottom:var(--space-xl);">Establish the protocol for post-engagement confirmations.</p>
+
+                    <div class="form-group">
+                        <label class="form-label">Routing Mode <span class="required">*</span></label>
+                        <div class="radio-group">
+                            <label class="radio-option active" id="radio-platform_email" style="border-radius:0;">
+                                <input type="radio" name="notification_mode" value="platform_email" checked onchange="showNotificationConfig(this.value)">
+                                <div>
+                                    <div class="radio-label" style="font-family:var(--font-body);font-weight:400;text-transform:none;">Liberelo Directed MTA</div>
+                                    <div class="radio-desc">Utilize our managed mail transfer agent. Zero configuration.</div>
+                                </div>
+                            </label>
+                            <label class="radio-option" id="radio-custom_email" style="border-radius:0;">
+                                <input type="radio" name="notification_mode" value="custom_email" onchange="showNotificationConfig(this.value)">
+                                <div>
+                                    <div class="radio-label" style="font-family:var(--font-body);font-weight:400;text-transform:none;">Corporate SMTP Relay</div>
+                                    <div class="radio-desc">Egress traffic through your established mail servers.</div>
+                                </div>
+                            </label>
+                            <label class="radio-option" id="radio-custom_webhook" style="border-radius:0;">
+                                <input type="radio" name="notification_mode" value="custom_webhook" onchange="showNotificationConfig(this.value)">
+                                <div>
+                                    <div class="radio-label" style="font-family:var(--font-body);font-weight:400;text-transform:none;">Encrypted Webhook Endpoint</div>
+                                    <div class="radio-desc">Receive raw JSON payloads via POST for internal processing.</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Custom Email Config -->
+                    <div class="conditional-section" id="config-custom_email">
+                        <div class="form-section-title" style="margin-top:var(--space-2xl);font-size:var(--font-size-xl);">SMTP Parameters</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="smtp_host">Host <span class="required">*</span></label>
+                                <input type="text" id="smtp_host" class="form-input" placeholder="smtp.corporate.com">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="smtp_port">Port</label>
+                                <input type="number" id="smtp_port" class="form-input" value="587">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="smtp_user">Authorization User <span class="required">*</span></label>
+                                <input type="text" id="smtp_user" class="form-input" placeholder="auth@corporate.com">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="smtp_pass">Authorization Key <span class="required">*</span></label>
+                                <input type="password" id="smtp_pass" class="form-input" placeholder="••••••••••••••••">
+                                <p class="form-hint">Secured via AES-256-GCM.</p>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="custom_from_email">Origin Address</label>
+                            <input type="email" id="custom_from_email" class="form-input" placeholder="concierge@corporate.com">
+                        </div>
+                    </div>
+
+                    <!-- Custom Webhook Config -->
+                    <div class="conditional-section" id="config-custom_webhook">
+                        <div class="form-section-title" style="margin-top:var(--space-2xl);font-size:var(--font-size-xl);">Endpoint Parameters</div>
+                        <div class="form-group">
+                            <label class="form-label" for="webhook_url">Destination URL <span class="required">*</span></label>
+                            <input type="url" id="webhook_url" class="form-input" placeholder="https://api.corporate.com/v1/liberelo-ingest">
+                            <p class="form-hint">HTTPS required.</p>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="webhook_secret">HMAC Signature Key (Optional)</label>
+                            <input type="text" id="webhook_secret" class="form-input" placeholder="Provide a highly entropic secret">
+                            <p class="form-hint">If provided, payloads are signed with HMAC-SHA256 for integrity verification.</p>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" style="border-radius:0;" onclick="prevStep(3)">Return</button>
+                        <button type="button" class="btn btn-primary" style="border-radius:0;" onclick="nextStep(5)">Proceed to Protocol</button>
+                    </div>
+                </div>
+
+                <!-- ═══ STEP 5: Bot Configuration ═══ -->
+                <div class="form-panel form-step" id="step-5" style="display:none;">
+                    <div class="form-section-title">Agent Protocol</div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="custom_greeting">Initial Salutation</label>
+                        <textarea id="custom_greeting" class="form-textarea" placeholder="Good morning, you have reached the executive office of [Entity]. How may I direct your inquiry?"></textarea>
+                        <p class="form-hint">Overrides the default vertical salutation.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="custom_instructions">Directive Overrides</label>
+                        <textarea id="custom_instructions" class="form-textarea" placeholder="Strictly enforce a polished tone. Never address clients by first name unless requested. Route all legal inquiries to extension 4." style="min-height:140px;"></textarea>
+                        <p class="form-hint">Absolute instructions injected into the system prompt.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="email_template">Confirmation Transcript</label>
+                        <textarea id="email_template" class="form-textarea" style="min-height:160px;">Esteemed {{customer_name}},
+
+This correspondence serves to confirm your scheduled engagement.
+
+Date: {{appointment_date}}
+Time: {{appointment_time}}
+Scope: {{service_type}}
+
+Should modifications be required, please reply directly.
+
+Cordially,
+The Office of {{business_name}}</textarea>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" style="border-radius:0;" onclick="prevStep(4)">Return</button>
+                        <button type="submit" class="btn btn-primary btn-massive" style="border-radius:0;" id="submit-btn">
+                            Initialize Agent
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="success-modal" class="live-demo-modal" style="display:none;background:var(--bg-body);">
+        <div style="text-align:center;max-width:560px;padding:var(--space-3xl);border:1px solid var(--accent-gold);background:var(--bg-surface);">
+            <div style="font-size:32px;color:var(--accent-gold);margin-bottom:var(--space-lg);font-family:var(--font-display);">Liberelo</div>
+            <h2 style="font-family:var(--font-display);font-weight:400;margin-bottom:var(--space-lg);">Initialization Complete</h2>
+            <p class="text-muted" style="margin-bottom:var(--space-xl);">Your autonomous agent is now bridging constraints. Credentials and access protocols have been securely routed to <strong id="confirm-email" style="color:var(--text-main);"></strong>.</p>
+            
+            <div style="background:var(--bg-body);border:1px solid var(--border-light);padding:var(--space-xl);margin:var(--space-xl) 0;text-align:left;">
+                <p style="font-size:var(--font-size-xs);color:var(--accent-gold);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:var(--space-sm);">System Identifier</p>
+                <p style="font-family:monospace;font-size:var(--font-size-lg);color:var(--text-main);" id="confirm-agency-id"></p>
+            </div>
+            <a href="dashboard.html" class="btn btn-primary btn-lg" style="border-radius:0;width:100%;">Access Client Portal &rarr;</a>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
