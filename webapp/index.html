@@ -279,7 +279,7 @@
 
     <script src="js/app.js"></script>
     <script type="module">
-        import { Conversation } from 'https://esm.sh/@elevenlabs/client@latest';
+        import { Conversation } from 'https://esm.sh/@elevenlabs/client@1.0.0';
 
         // =========================================================
         // USER CONFIGURATION
@@ -339,6 +339,23 @@
             statusText.textContent = "Requesting Microphone...";
             setOrbState('connecting');
             endBtn.style.display = 'none';
+
+            // Check: HTTPS required for microphone on mobile
+            if (!window.isSecureContext) {
+                statusText.textContent = "HTTPS Required — Microphone blocked on insecure connection";
+                setOrbState('');
+                endBtn.style.display = 'inline-flex';
+                endBtn.textContent = 'Close';
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusText.textContent = "Browser does not support microphone access";
+                setOrbState('');
+                endBtn.style.display = 'inline-flex';
+                endBtn.textContent = 'Close';
+                return;
+            }
 
             // Timeout: if not connected in 20s, show error
             connectionTimer = setTimeout(() => {
