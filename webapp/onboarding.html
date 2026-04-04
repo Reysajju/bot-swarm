@@ -20,16 +20,27 @@
 </head>
 <body>
     <!-- Navigation -->
-    <nav class="navbar scrolled">
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+    <nav class="navbar scrolled" id="navbar">
         <div class="nav-content">
             <a href="index.html" class="nav-logo" style="text-transform: none;">
                 <span style="font-family: 'Playfair Display', serif; font-weight:700;">Liberelo.</span>
             </a>
-            <ul class="nav-links">
+            <button class="nav-hamburger" id="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+            <ul class="nav-links" id="nav-links">
                 <li><a href="index.html" style="font-size:var(--font-size-xs);">← Return</a></li>
             </ul>
         </div>
     </nav>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const h = document.getElementById('nav-hamburger'), n = document.getElementById('nav-links'), b = document.getElementById('nav-backdrop');
+            function c() { h.classList.remove('open'); n.classList.remove('open'); b.classList.remove('open'); }
+            h.addEventListener('click', () => { h.classList.toggle('open'); n.classList.toggle('open'); b.classList.toggle('open'); });
+            n.querySelectorAll('a').forEach(l => l.addEventListener('click', c));
+            b.addEventListener('click', c);
+        });
+    </script>
 
     <div style="padding-top:120px;padding-bottom:var(--space-4xl);">
         <div class="container">

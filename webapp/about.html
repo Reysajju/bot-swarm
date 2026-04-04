@@ -23,12 +23,14 @@
 <body style="background:var(--bg-body);">
 
     <!-- Navigation -->
+    <div class="nav-backdrop" id="nav-backdrop"></div>
     <nav class="navbar" id="navbar">
         <div class="nav-content">
             <a href="index.html" class="nav-logo" style="text-transform: none;">
                 <span style="font-family: 'Playfair Display', serif; font-weight:700;">Liberelo.</span>
             </a>
-            <ul class="nav-links">
+            <button class="nav-hamburger" id="nav-hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+            <ul class="nav-links" id="nav-links">
                 <li><a href="index.html#features">Capabilities</a></li>
                 <li><a href="index.html#demo">Live Demo</a></li>
                 <li><a href="about.html">About The Firm</a></li>
@@ -74,7 +76,7 @@
 
     <!-- Detailed Footer -->
     <footer class="footer">
-        <div class="container" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:var(--space-2xl);text-align:left;padding-bottom:var(--space-3xl);">
+        <div class="container footer-grid">
             <div>
                 <p style="margin-bottom:var(--space-md);color:var(--accent-gold);font-family:'Playfair Display';font-size:var(--font-size-2xl);">Liberelo.</p>
                 <p class="text-muted text-sm" style="max-width:300px;text-transform:none;">Automate your reception desk with uncompromising elegance and complete data security. Serving Tier I institutions globally.</p>
@@ -109,5 +111,15 @@
         </div>
     </footer>
     <script src="js/app.js"></script>
+    <script>
+        const hamburger = document.getElementById('nav-hamburger');
+        const navLinks = document.getElementById('nav-links');
+        const navBackdrop = document.getElementById('nav-backdrop');
+        function closeNav() { hamburger.classList.remove('open'); navLinks.classList.remove('open'); navBackdrop.classList.remove('open'); }
+        hamburger.addEventListener('click', () => { hamburger.classList.toggle('open'); navLinks.classList.toggle('open'); navBackdrop.classList.toggle('open'); });
+        navLinks.querySelectorAll('a').forEach(l => l.addEventListener('click', closeNav));
+        navBackdrop.addEventListener('click', closeNav);
+        window.addEventListener('scroll', () => document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50));
+    </script>
 </body>
 </html>
