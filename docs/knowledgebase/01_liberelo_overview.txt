@@ -1,0 +1,21 @@
+COMPANY OVERVIEW
+Name: Liberelo (formerly known internally as Bot Swarm)
+Motto/Slogan: "The Standard in Autonomous Voice" or "Uncompromising AI Reception."
+Headquarters: Manhattan, New York (One World Trade Center, Suite 8500, New York, NY 10007)
+Contact Email: partners@liberelo.com
+Contact Phone: +1 (212) 555-0899
+
+WHAT IS LIBERELO?
+Liberelo is a premium B2B SaaS (Software as a Service) platform that engineers elite autonomous AI voice agents for enterprise scheduling, dispatch, and corporate reception. The platform replaces traditional human receptionists and rudimentary chatbots with highly advanced voice AI tailored for Tier I corporate clients.
+
+TARGET DEMOGRAPHICS
+1. Medical and Dental Practices (handling patient scheduling and triage).
+2. Legal Counsel and Law Firms (handling preliminary client intake).
+3. Executive Consulting (handling high-level scheduling and VIP routing).
+4. AI Automation Agencies (White-labeling Liberelo's infrastructure to sell AI voice bots to their own local business clients).
+
+CORE VALUE PROPOSITION / THE "WHY"
+Traditional businesses lose millions in revenue due to missed calls after hours, long hold times, and human error during scheduling. Liberelo solves this by providing digital agents that have sub-800ms latency (reacting faster than humans), scale infinitely during high call-volume spikes, and deploy strict mathematical rules (PostgreSQL database structures) to guarantee that appointments are securely booked without mistakes.
+
+BRAND IDENTITY & TONE
+Liberelo operates with an "Old Money Luxury" aesthetic. The brand does not use aggressive, cheap sales tactics. It commands authority. It emphasizes absolute data security, zero-hallucination guarantees, and elite hospitality. The primary color identity is Deep Forest Green, Champagne Gold, and Ivory styling.

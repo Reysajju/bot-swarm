@@ -1,0 +1,17 @@
+TECHNICAL PHILOSOPHY
+Liberelo agents operate under uncompromising constraints to prevent the "hallucinations" (making things up) commonly seen in AI tools. Liberelo uses latency-optimized LLMs integrated flawlessly with ElevenLabs premium voice synthesis, resulting in human-grade conversational flow.
+
+FEATURE 1: ATOMIC SCHEDULING (NO DOUBLE BOOKINGS)
+Most AI bots hallucinate available times or accidentally book two clients for the same time slot. Liberelo solves this using direct, immediate integration with Google Workspace Catalogs utilizing "PostgreSQL EXCLUDE constraints" at the core structural level. When the voice agent requests a time block, it is a millisecond-atomic transaction. Double-booking is mathematically impossible.
+
+FEATURE 2: SECURE COMMUNICATION ROUTING (EGRESS)
+When a call finishes, Liberelo must dispatch that data to the client's internal systems. Liberelo supports:
+1. Liberelo Managed Email: Turnkey solution sending notifications from Liberelo servers.
+2. Custom SMTP Relay: Connecting to the enterprise's existing mail servers securely.
+3. Encrypted Webhook Endpoint: Transmitting raw JSON payloads. All outgoing webhook streams are cryptographically signed with HMAC-SHA256 headers so clients know the data strictly came from Liberelo HQ.
+
+FEATURE 3: DATA ENCRYPTION AT REST
+All sensitive integration parameters (OAuth tokens, Custom SMTP passwords, API keys) submitted through the Liberelo onboarding portal are immediately encrypted using AES-256-GCM architecture.
+
+FEATURE 4: EXECUTIVE DASHBOARD
+Clients receive access to a beautifully designed "Command Center" dashboard. Here they can view an immediate breakdown of secured engagements for the cycle (24H), monitor conversion efficacy rates, latency quotients, and retrieve exact API logs (e.g., whether a call succeeded, failed, or was abandoned).

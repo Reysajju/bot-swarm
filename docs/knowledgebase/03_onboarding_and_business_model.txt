@@ -1,0 +1,14 @@
+THE ONBOARDING PROCESS (HOW TO DEPLOY AN AGENT)
+For a business to acquire an agent, they do not need to speak to a human. The entire flow is self-serve via the "Acquisition Portal" on the Liberelo website.
+
+Step 1: Entity Details - The client provides their operating name, industry vertical, primary director contact, and timezone.
+Step 2: Operational Logic - The client establishes engagement duration (15 to 120 minutes), projection horizon (how far out someone can book), daily capacity limits, and available operating hours per weekday.
+Step 3: Calendar Integration - The client completes a secure Google OAuth flow to grant Liberelo access to read/write specific calendar events.
+Step 4: Routing - The client selects how they want to be notified of successful bookings (Email or Webhook).
+Step 5: Protocol Overrides - The client provides specific operational instructions (e.g., "Do not book on Fridays without a deposit," or "Use a very calm, serious tone").
+
+PRICING MODEL
+Liberelo does not operate on a race-to-the-bottom pricing tier. Pricing is structured for enterprise scalability and is typically determined during an executive intake review. It scales based on pure token consumption (the aggregate length of the calls generated) and the complexity of the routing logic that Liberelo must maintain for the client's internal servers. Agencies are given wholesale usage limits so they can upcharge their end-clients easily.
+
+HOW AGENCIES MAKE MONEY WITH THIS
+An AI Operations Agency can purchase Liberelo infrastructure, set up an agent for a local dentist, and charge that dentist $2,000/month. Liberelo operates quietly in the background as the engine.
