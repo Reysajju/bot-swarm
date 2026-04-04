@@ -21,6 +21,12 @@
     <meta name="twitter:image" content="https://liberelo.com/assets/og-image.jpg">
     
     <link rel="canonical" href="https://liberelo.com/">
+    
+    <!-- Speed Optimization: Resource Hints -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    
     <link rel="stylesheet" href="css/styles.css">
     
     <!-- JSON-LD Schema.org for Search Engines and AI Crawlers -->
@@ -62,6 +68,17 @@
             font-family: var(--font-display);
             font-size: var(--font-size-xl);
             color: var(--accent-gold);
+            background: linear-gradient(135deg, rgba(212,175,55,0.1), transparent);
+            box-shadow: 0 0 15px rgba(212,175,55,0.05);
+            animation: pulse-glow-border 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse-glow-border {
+            0%, 100% { border-color: rgba(212,175,55,0.3); transform: rotate(0deg); }
+            50% { border-color: rgba(212,175,55,1); transform: rotate(45deg); box-shadow: 0 0 25px rgba(212,175,55,0.2); }
+        }
+        .how-step:hover::before {
+            border-radius: 50%;
+            transition: all 0.5s ease;
         }
         
         .hero-bg {
@@ -127,21 +144,43 @@
             <div class="features-grid">
                 <div class="card scroll-reveal delay-100" style="border-radius:0;">
                     <div class="card-header">
-                        <div class="card-icon">I.</div>
+                        <div class="card-icon" style="border:none; padding:0; background:transparent;">
+                            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="svg-wave">
+                                <rect x="8" y="16" width="3" height="8" rx="1.5" fill="var(--accent-gold)" class="wave-1"/>
+                                <rect x="14" y="6" width="3" height="28" rx="1.5" fill="var(--accent-gold)" class="wave-2"/>
+                                <rect x="20" y="12" width="3" height="16" rx="1.5" fill="var(--accent-gold)" class="wave-3"/>
+                                <rect x="26" y="8" width="3" height="24" rx="1.5" fill="var(--accent-gold)" class="wave-4"/>
+                                <rect x="32" y="16" width="3" height="8" rx="1.5" fill="var(--accent-gold)" class="wave-5"/>
+                            </svg>
+                        </div>
                         <h4 style="font-family:var(--font-body);font-size:var(--font-size-lg);text-transform:uppercase;letter-spacing:0.1em;font-weight:400;">Conversational Command</h4>
                     </div>
                     <p class="text-muted">Latency-optimized LLMs merged with premium ElevenLabs synthesis. The result is fluid, human-grade telephone presence.</p>
                 </div>
                 <div class="card scroll-reveal delay-200" style="border-radius:0;">
                     <div class="card-header">
-                        <div class="card-icon">II.</div>
+                        <div class="card-icon" style="border:none; padding:0; background:transparent;">
+                            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="svg-spin">
+                                <path d="M20 4V8M20 32V36M36 20H32M8 20H4M31.313 8.686l-2.828 2.829M11.515 28.485l-2.829 2.829M31.314 31.314l-2.829-2.829M11.515 11.515l-2.829-2.829" stroke="var(--accent-gold)" stroke-width="2" stroke-linecap="round"/>
+                                <circle cx="20" cy="20" r="8" stroke="var(--accent-gold)" stroke-width="2" fill="var(--bg-surface)"/>
+                                <circle cx="20" cy="20" r="3" fill="var(--accent-gold)" class="svg-pulse-core"/>
+                            </svg>
+                        </div>
                         <h4 style="font-family:var(--font-body);font-size:var(--font-size-lg);text-transform:uppercase;letter-spacing:0.1em;font-weight:400;">Atomic Scheduling</h4>
                     </div>
                     <p class="text-muted">Real-time sync to Google Calendar. PostgreSQL EXCLUDE constraints completely eliminate the possibility of double-booking.</p>
                 </div>
                 <div class="card scroll-reveal delay-300" style="border-radius:0;">
                     <div class="card-header">
-                        <div class="card-icon">III.</div>
+                        <div class="card-icon" style="border:none; padding:0; background:transparent;">
+                            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="svg-float">
+                                <path d="M4 32L14 16L22 22L36 4" stroke="var(--accent-gold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <circle cx="14" cy="16" r="3" fill="var(--accent-gold)"/>
+                                <circle cx="22" cy="22" r="3" fill="var(--bg-surface)" stroke="var(--accent-gold)" stroke-width="2"/>
+                                <circle cx="36" cy="4" r="4" fill="var(--accent-gold)" class="svg-pulse-core"/>
+                                <path d="M4 36H36" stroke="var(--accent-gold)" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 4"/>
+                            </svg>
+                        </div>
                         <h4 style="font-family:var(--font-body);font-size:var(--font-size-lg);text-transform:uppercase;letter-spacing:0.1em;font-weight:400;">Executive Reporting</h4>
                     </div>
                     <p class="text-muted">A meticulously designed dashboard provides complete transparency into token expenditure, success metrics, and call transcripts.</p>

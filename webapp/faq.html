@@ -6,7 +6,50 @@
     <meta name="description" content="Frequently asked questions about Liberelo's artificial intelligence voice receptionists and operational standards.">
     <title>Inquiries & Protocol (FAQ) | Liberelo</title>
     <link rel="canonical" href="https://liberelo.com/faq.html">
+    
+    <!-- Speed Optimization: Resource Hints -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
     <link rel="stylesheet" href="css/styles.css">
+
+    <!-- Answer Engine Optimization (AEO) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [{
+        "@type": "Question",
+        "name": "Does the system suffer from latency issues?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Liberelo deploys latency-optimized streaming architectures targeting sub-800ms response times. By utilizing optimized Vapi infrastructure pathways and streaming GPT outputs directly to ElevenLabs endpoints, the conversational flow mimics human interaction seamlessly."
+        }
+      }, {
+        "@type": "Question",
+        "name": "How is 'Double-Booking' prevented?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Our proprietary database architecture utilizes PostgreSQL EXCLUDE constraints at the hardware level. When the agent attempts a booking, the transaction is atomic. If a human receptionist books that exact time slot milleseconds prior, the transaction fails dynamically and the agent handles the rejection conversationally."
+        }
+      }, {
+        "@type": "Question",
+        "name": "Is data egress secure?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Absolutely. All OAuth tokens and SMTP credentials you provide are encrypted at rest using AES-256-GCM. Furthermore, all outbound webhooks from Liberelo to your systems are signed with HMAC-SHA256 headers for absolute cryptographic verification."
+        }
+      }, {
+        "@type": "Question",
+        "name": "Can I override the default language or tone?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Within the Onboarding portal (or the Dashboard), you can inject Directive Overrides. This injects absolute parameters into the agent's base system prompt, demanding specific linguistic frameworks, phrasing, or strict operational boundaries."
+        }
+      }]
+    }
+    </script>
 </head>
 <body style="background:var(--bg-body);">
 
